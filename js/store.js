@@ -1,9 +1,9 @@
 // Couche de données de la DÉMO : tout est gardé dans le navigateur (localStorage).
 // En production, ces mêmes fonctions parleront au serveur (tour) et au Google Drive de chaque famille.
 // Seul ce fichier lit et écrit les données.
-import { OBJECTIFS, MATIERES, cycleDe } from './programme.js?v=7';
+import { OBJECTIFS, MATIERES, cycleDe } from './programme.js?v=8';
 
-const CLE = 'eam-demo-v5';
+const CLE = 'eam-demo-v6';
 const CLE_SESSION = 'eam-session-v1';
 const CLE_TOUR = 'eam-tour-v1';
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -35,7 +35,7 @@ let etat = null;
 function lire() {
   if (etat) return etat;
   try { etat = JSON.parse(localStorage.getItem(CLE) || 'null'); } catch { etat = null; }
-  if (!etat || etat.v !== 5) { etat = graine(); ecrire(); }
+  if (!etat || etat.v !== 6) { etat = graine(); ecrire(); }
   return etat;
 }
 function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch {} }
@@ -63,7 +63,7 @@ function graine() {
     prefixe: 'EAM', dureeDefaut: 'scolaire', grace: 0, enfantsMax: 0 };
   const fam = (id, prenom, nom, parrain, enfants, cree) => ({ id, prenom, nom, tel: '06 12 34 56 7' + id.length, gmail: 'famille.' + nom.toLowerCase() + '.ecole@gmail.com',
     mdp: 'demo', pin: '1234', parrain, creeLe: cree, premiereActivation: null, drive: true, installe: true, enfants, spectateurs: [], matieresPerso: [],
-    preferences: { epreuve: 'hasard', heure: '18:00', jours: [1, 2, 3, 4, 5] } });
+    preferences: { epreuve: 'hasard', heure: '18:00', jours: [1, 2, 3, 4, 5], epreuveMatieres: [], enfantEtoiles: true, enfantLecture: true, enfantChoixLibre: true } });
   const parNiveau = (n) => Object.keys(catalogue.matieres).filter((id) => catalogue.matieres[id].cycles.includes(cycleDe(n).id));
   const enf = (id, prenom, niveau) => ({ id, prenom, niveau, programme: 'officiel', matieres: parNiveau(niveau) });
   const familles = [
@@ -112,7 +112,7 @@ function graine() {
     { le: ajouterJours(t, -5), objectif: 'p-ps-1', ok: 1, non: 0 },
     { le: ajouterJours(t, -7), objectif: 'l-ps-1', ok: 3, non: 0 }
   ];
-  return { v: 5, reglages: r, catalogue, familles, cles, reclamations: [], suivis };
+  return { v: 6, reglages: r, catalogue, familles, cles, reclamations: [], suivis };
 }
 function suiviVide() { return { axe: '', remarques: '', exos: {}, aVerifier: [], sessions: [], seances: [], etoiles: 0, masques: [], perso: [], choix: null }; }
 
@@ -161,7 +161,7 @@ export function inscrire(d) {
   const parrain = d.parrain && famille(d.parrain) && d.parrain !== d.id && s.reglages.affiliationActive ? d.parrain : '';
   // Inscription : le parent seulement. Le code parent et les enfants se règlent à la première installation.
   const f = { id: d.id, prenom: d.prenom, nom: d.nom, tel: d.tel, gmail: d.gmail, mdp: d.mdp, pin: '', parrain, creeLe: jour(),
-    premiereActivation: null, drive: false, installe: false, enfants: [], spectateurs: [], matieresPerso: [], preferences: { epreuve: 'hasard', heure: '18:00', jours: [1, 2, 3, 4, 5] } };
+    premiereActivation: null, drive: false, installe: false, enfants: [], spectateurs: [], matieresPerso: [], preferences: { epreuve: 'hasard', heure: '18:00', jours: [1, 2, 3, 4, 5], epreuveMatieres: [], enfantEtoiles: true, enfantLecture: true, enfantChoixLibre: true } };
   s.familles.push(f); ecrire();
   return f;
 }
@@ -172,6 +172,7 @@ export function ajouterMatierePerso(fid, { nom, couleur }) {
   const id = 'mp-' + idDe(nom) + '-' + Math.random().toString(36).slice(2, 5);
   f.matieresPerso.push({ id, nom, couleur: couleur || '#0EA5E9' }); ecrire(); return id;
 }
+export function majMatierePerso(fid, id, ch) { const m = (famille(fid).matieresPerso || []).find((x) => x.id === id); if (m) { Object.assign(m, ch); ecrire(); } }
 export function supprimerMatierePerso(fid, id) {
   const f = famille(fid); f.matieresPerso = (f.matieresPerso || []).filter((m) => m.id !== id);
   for (const e of f.enfants) { e.matieres = e.matieres.filter((m) => m !== id); const sv = suivi(e.id); sv.perso = sv.perso.filter((o) => o.matiere !== id); }
@@ -295,10 +296,12 @@ export function statut(enfant, o) {
   if (e.some((x) => x === 'ok')) return 'encours';
   return 'afaire';
 }
+export const prefs = (f) => ({ epreuveMatieres: [], enfantEtoiles: true, enfantLecture: true, enfantChoixLibre: true, ...f.preferences });
 export function epreuveDuJour(fam, enfant) {
   const sv = suivi(enfant.id);
   if (fam.preferences.epreuve === 'choix' && sv.choix && objectif(enfant, sv.choix)) return objectif(enfant, sv.choix);
-  const liste = objectifsDe(enfant).filter((o) => !['valide', 'masque'].includes(statut(enfant, o)));
+  const ms = prefs(fam).epreuveMatieres || [];
+  const liste = objectifsDe(enfant).filter((o) => !['valide', 'masque'].includes(statut(enfant, o)) && (!ms.length || ms.includes(o.matiere)));
   if (!liste.length) return null;
   const graine = jour().split('-').join('') * 1 + enfant.id.length;
   return liste[graine % liste.length];
@@ -312,6 +315,16 @@ export function majCarte(eid, exId, ch) {
   if (x.etat === 'ok' && !x.fin) x.fin = jour();
   if (x.etat !== 'ok') delete x.fin;
   x.le = jour(); sv.exos[exId] = x; ecrire();
+}
+// Tout un chapitre d'un coup (comme « valider pour toute la classe » dans l'app mosquée)
+export function chapitreEntier(eid, o, etatCible) {
+  for (const x of o.exos) majCarte(eid, x.id, { etat: etatCible });
+}
+// Copier un objectif officiel en objectif de la famille pour le modifier, en masquant l'original pour cet enfant
+export function personnaliser(enfant, oid) {
+  const o = objectif(enfant, oid); if (!o) return null;
+  const id = ajouterObjectifPerso(enfant, { matiere: o.matiere, titre: o.titre, theme: o.theme, exos: o.exos.map((x) => x.t) });
+  const sv = suivi(enfant.id); if (!sv.masques.includes(oid)) sv.masques.push(oid); ecrire(); return id;
 }
 export function marquer(eid, o, exId, ok) {
   const sv = suivi(eid); const avant = sv.exos[exId] || {};

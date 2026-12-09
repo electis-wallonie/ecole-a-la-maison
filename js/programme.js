@@ -21,6 +21,7 @@ export const MATIERES = {
   arts: { nom: 'Arts', long: 'Agir à travers les activités artistiques', couleur: '#F59E0B', cycles: ['c1'], description: 'Dessiner, chanter, écouter, créer avec ses mains et sa voix.' },
   temps: { nom: 'Temps et espace', long: 'Se repérer dans le temps et l\'espace', couleur: '#0EA5E9', cycles: ['c1'], description: 'Les jours, les saisons, avant et après ; dessus, dessous, devant, derrière.' },
   monde: { nom: 'Découvrir le monde', long: 'Découvrir le monde du vivant, de la matière et des objets', couleur: '#10B981', cycles: ['c1'], description: 'Observer les animaux, les plantes, l\'eau, les objets, et se poser des questions.' },
+  evar: { nom: 'Vivre ensemble', long: 'Éducation à la vie affective et relationnelle', couleur: '#EC4899', cycles: ['c1'], description: 'Exprimer ses émotions, respecter les autres et son corps, demander de l\'aide.' },
   francais: { nom: 'Français', long: 'Français', couleur: '#2F5BEA', cycles: ['c2', 'c3', 'c4'], description: 'Lire, écrire, parler, et comprendre la langue.' },
   lv: { nom: 'Langues vivantes', long: 'Langues vivantes', couleur: '#EC4899', cycles: ['c2', 'c3', 'c4'], description: 'Comprendre et parler une autre langue.' },
   qlm: { nom: 'Questionner le monde', long: 'Questionner le monde', couleur: '#10B981', cycles: ['c2'], description: 'Le vivant, la matière, les objets, le temps et l\'espace.' },
@@ -149,6 +150,8 @@ const O = [
     'Dans une bassine, il essaie 5 objets et dit lesquels flottent.']],
   ['w-gs-1', 'monde', 'GS', 'Le vivant', 'Le cycle d\'une plante', [
     'Il fait pousser une graine et dessine les étapes.', 'Il remet dans l\'ordre : graine, pousse, fleur.']],
+  ['v-ps-1', 'evar', 'PS', 'Les émotions', 'Dire s\'il est content ou triste', ['Avec une image de visage, il dit : content, triste, en colère.', 'Il dit comment il se sent aujourd\'hui.']],
+  ['v-ms-1', 'evar', 'MS', 'Vivre ensemble', 'Attendre son tour', ['Dans un jeu de société, il attend son tour sans s\'énerver.']],
   // ---------- Cycle 2 (démo) ----------
   ['f-cp-1', 'francais', 'CP', 'Lire', 'Lire des syllabes simples', [
     'Écrivez « ma, mi, mo, lu, la ». Il les lit à voix haute.',

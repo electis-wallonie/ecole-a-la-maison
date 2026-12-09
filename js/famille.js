@@ -1,8 +1,8 @@
 // App de la famille : landing, inscription, clé, connexion, choix Parent / Enfant,
 // espace enfant, espace parent et vue spectateur. Routage par « # ».
-import * as D from './store.js?v=7';
-import { CYCLES, nomNiveau, cycleDe } from './programme.js?v=7';
-import { esc, logo, ic, etoile, toast, copier, lireAVoixHaute, avatar, lignesDuPdf, nettoyer } from './ui.js?v=7';
+import * as D from './store.js?v=8';
+import { CYCLES, nomNiveau, cycleDe } from './programme.js?v=8';
+import { esc, logo, ic, etoile, toast, copier, lireAVoixHaute, avatar, lignesDuPdf, nettoyer } from './ui.js?v=8';
 
 const M = (id) => D.matiere(id, D.session() ? D.famille(D.session().fid) : null);
 
@@ -60,7 +60,7 @@ function rendre() {
 }
 
 function barreDemo() {
-  return `<div class="demo-bar"><span>Démo (version 7) : les données restent sur cet appareil.</span><a href="tour/">Ouvrir la tour</a><button type="button" data-act="reset">Tout remettre à zéro</button></div>`;
+  return `<div class="demo-bar"><span>Démo (version 8) : les données restent sur cet appareil.</span><a href="tour/">Ouvrir la tour</a><button type="button" data-act="reset">Tout remettre à zéro</button></div>`;
 }
 
 // ---------- public ----------
@@ -278,7 +278,7 @@ function pagePin() {
 function espaceEnfant(p, q) {
   const f = fam(); const e = enfantCourant(); const sv = D.suivi(e.id);
   const tete = `<header class="enfant-haut"><div class="ligne">${avatar(e.prenom, 52)}<div><div style="font-size:20px;font-weight:800">Salut ${esc(e.prenom)} !</div><div class="muted small">${esc(nomNiveau(e.niveau))}</div></div></div>
-    <div class="ligne"><span class="etoiles">${etoile(20)} ${sv.etoiles}</span><a class="rond" href="#/pin" aria-label="Espace parent">${ic('cadenas')}</a></div></header>`;
+    <div class="ligne">${D.prefs(f).enfantEtoiles !== false ? `<span class="etoiles">${etoile(20)} ${sv.etoiles}</span>` : ''}<a class="rond" href="#/pin" aria-label="Espace parent">${ic('cadenas')}</a></div></header>`;
   if (p[1] === 'mission') return tete + mission(e, p[2], Number(q.get('i') || -1));
   if (p[1] === 'bravo') return tete + bravo(e, Number(q.get('n') || 1));
   if (p[1] === 'matiere') return tete + matiereEnfant(e, p[2]);
@@ -296,7 +296,7 @@ function espaceEnfant(p, q) {
       <button class="btn-go" type="button" data-act="aller" data-h="#/e/mission/${o.id}">${faits >= o.exos.length ? 'Recommencer' : 'C\'est parti !'}</button></section>`;
   }
   return tete + `<main class="page" style="min-height:0"><div class="col xl"><div class="g2">${carte}
-    <div class="pile"><section class="carte"><h2>Mes étoiles cette semaine</h2><div class="jours">${jours}</div></section><div class="tuiles-mat">${tuiles}</div></div></div></div></main>`;
+    <div class="pile">${D.prefs(f).enfantEtoiles !== false ? `<section class="carte"><h2>Mes étoiles cette semaine</h2><div class="jours">${jours}</div></section>` : ''}${D.prefs(f).enfantChoixLibre !== false ? `<div class="tuiles-mat">${tuiles}</div>` : ''}</div></div></div></main>`;
 }
 function lundi() { const d = new Date(); const j = (d.getDay() + 6) % 7; d.setDate(d.getDate() - j); return D.jour(d); }
 
@@ -317,7 +317,7 @@ function mission(e, oid, i) {
       <div class="ligne">${o.exos.map((x, k) => `<i style="width:14px;height:14px;border-radius:50%;display:inline-block;background:${k < i ? 'var(--jaune)' : k === i ? 'var(--bleu)' : 'var(--bord-f)'}"></i>`).join('')}</div></div>
     <p class="center muted" style="font-weight:600">${esc(o.titre)} · défi ${i + 1} sur ${o.exos.length}</p>
     <p class="consigne">${esc(ex.t)}</p>
-    <button class="btn blanc gros" type="button" data-act="lire" data-t="${esc(ex.t)}" style="align-self:center;border:2px solid var(--bleu);color:var(--bleu-f);border-radius:999px">${ic('son', 22, 2)} Écouter la consigne</button>
+    ${D.prefs(fam()).enfantLecture === false ? '' : `<button class="btn blanc gros" type="button" data-act="lire" data-t="${esc(ex.t)}" style="align-self:center;border:2px solid var(--bleu);color:var(--bleu-f);border-radius:999px">${ic('son', 22, 2)} Écouter la consigne</button>`}
     <button class="btn-go" type="button" data-act="fini" data-o="${o.id}" data-i="${i}">J'ai fini !</button>
     <button class="lien" type="button" data-act="aide" data-o="${o.id}" data-i="${i}" style="align-self:center;color:var(--gris);font-size:16px">Je n'y arrive pas</button>
   </div></main>`;
@@ -325,7 +325,7 @@ function mission(e, oid, i) {
 function bravo(e, n) {
   return `<main class="page"><div class="col center" style="align-items:center;gap:18px;padding-top:20px">
     ${etoile(140)}<h1 style="font-size:38px;font-weight:800">Bravo ${esc(e.prenom)} !</h1>
-    <span class="etoiles" style="font-size:18px">+ ${n} étoile${n > 1 ? 's' : ''}</span>
+    ${D.prefs(fam()).enfantEtoiles !== false ? `<span class="etoiles" style="font-size:18px">+ ${n} étoile${n > 1 ? 's' : ''}</span>` : ''}
     <p class="muted" style="font-size:17px">Papa ou maman va regarder ton travail.</p>
     <a class="btn gros plein" href="#/e">Retour à mes missions</a></div></main>`;
 }
@@ -356,6 +356,7 @@ function espaceParent(p, q) {
     case 'historique': return coque('enfant', historique());
     case 'acquis': return coque('enfant', acquis());
     case 'programme': return coque('compte', programmeNiveaux(q));
+    case 'matieres': return coque('compte', pageMatieres(q));
     case 'enfants': return coque('enfant', mesEnfants());
     case 'progres': return coque('progres', progres(q));
     case 'objectif': return coque('progres', detailObjectif(p[2]));
@@ -554,6 +555,27 @@ function seance() {
         <label class="champ"><span>Note</span><input class="entree" name="note" value="${esc(d.note)}" placeholder="ex. très concentré"></label></div>
       <button class="btn gros plein" type="submit">Enregistrer la session</button></form>`;
 }
+function pageMatieres(q) {
+  // « Matières » : Toutes les matières / Cycle 1 à 4, et dans chaque cycle un onglet par niveau
+  const f = fam(); const c = q.get('c') || 'toutes'; const cyc = CYCLES.find((x) => x.id === c);
+  const n = cyc ? (q.get('n') && cyc.niveaux.some(([k]) => k === q.get('n')) ? q.get('n') : cyc.niveaux[0][0]) : null;
+  const cat = D.matieresCatalogue();
+  const ids = cyc ? D.matieresDuNiveau(n) : Object.keys(cat);
+  const ligne = (id) => { const m = cat[id]; const nb = D.objectifsCatalogue().filter((o) => o.matiere === id && (!n || o.niveau === n)).length;
+    const qui = f.enfants.filter((e) => e.matieres.includes(id)).map((e) => esc(e.prenom)).join(', ');
+    return `<div class="rang"><span class="ligne" style="flex-wrap:nowrap;min-width:0"><i class="point" style="background:${m.couleur};width:14px;height:14px"></i><span style="min-width:0"><strong>${esc(m.long)}</strong><br><span class="small muted">${nb} objectif${nb > 1 ? 's' : ''}${cyc ? '' : ' · ' + m.cycles.map((x) => x.replace('c', 'C')).join(', ')}${qui ? ' · suivie par ' + qui : ''}</span></span></span>${n ? `<a class="lien" href="#/p/programme?n=${n}&m=${id}">Objectifs</a>` : ''}</div>`; };
+  return `<a class="retour" href="#/p/reglages">${ic('retour', 18)} Réglages</a><h1>Matières</h1>
+    <nav class="onglets" aria-label="Cycles"><a href="#/p/matieres" ${c === 'toutes' ? 'aria-current="page"' : ''}>Toutes les matières</a>${CYCLES.map((x) => `<a href="#/p/matieres?c=${x.id}" ${x.id === c ? 'aria-current="page"' : ''}>${x.nom}</a>`).join('')}</nav>
+    ${cyc ? `<div class="seg" role="group" aria-label="Niveau">${cyc.niveaux.map(([k]) => `<button type="button" data-act="aller" data-h="#/p/matieres?c=${c}&n=${k}" aria-pressed="${k === n}">${k}</button>`).join('')}</div>` : ''}
+    <div class="g2"><div class="pile"><div class="liste">${ids.map(ligne).join('') || '<div class="rang muted">Aucune matière.</div>'}</div>
+      <p class="small muted">Ces matières sont proposées à toutes les familles. Vous en choisissez la liste pour chaque enfant dans sa fiche.</p></div>
+    <div class="pile"><section class="carte"><h2>Vos matières à vous</h2>
+      ${(f.matieresPerso || []).map((m) => `<form class="ligne" data-form="maj-matiere-perso" data-id="${m.id}" style="flex-wrap:nowrap"><input type="color" name="couleur" value="${esc(m.couleur)}" aria-label="Couleur" style="width:44px;height:44px;border:1px solid var(--bord-f);border-radius:10px;padding:3px;background:#fff;flex-shrink:0"><input class="entree" name="nom" value="${esc(m.nom)}" required><button class="btn blanc petit" type="submit">OK</button><button class="lien" type="button" data-act="suppr-matiere" data-id="${m.id}" style="color:var(--rouge-t)">Supprimer</button></form>`).join('') || '<p class="small muted">Aucune pour l\'instant.</p>'}
+      <form class="ligne" data-form="nouvelle-matiere-perso" style="flex-wrap:nowrap;border-top:1px solid #EEF1F8;padding-top:12px"><input type="color" name="couleur" value="#0EA5E9" aria-label="Couleur" style="width:44px;height:44px;border:1px solid var(--bord-f);border-radius:10px;padding:3px;background:#fff;flex-shrink:0"><input class="entree" name="nom" placeholder="ex. Arabe, Coran, Piano, Anglais" required><button class="btn petit" type="submit">Créer</button></form>
+      <div class="pile" style="gap:6px"><span class="small muted" style="font-weight:600">À cocher pour :</span><div class="ligne">${f.enfants.map((e) => `<label class="ligne" style="gap:6px;font-size:14px"><input type="checkbox" form="" name="pour" value="${e.id}" checked data-pour>${esc(e.prenom)}</label>`).join('')}</div></div>
+      <p class="small muted">Une matière à vous sert à toute la famille : ajoutez-y des chapitres et des cartes dans Progrès (« Ajouter ») ou par import.</p></section></div></div>`;
+}
+
 function programmeNiveaux(q) {
   // Réglages : niveaux scolaires (Tous / Maternelle / Primaire / Collège) et objectifs par cycle, pour chaque niveau
   const f = fam(); const g = q.get('g') || 'tous'; const n = q.get('n');
@@ -622,6 +644,7 @@ function vueCartes(e, vue, visibles, oid, lien) {
       <div class="legende"><span><i class="k-ok"></i>Validé</span><span><i class="k-c"></i>En cours</span><span><i class="k-non"></i>À revoir</span><span><i class="k-n"></i>Pas encore vu</span></div>
       <div class="cartes ${court ? 'court' : ''}">${o.exos.map((x, i) => `<button type="button" class="carte-ex k-${etatDe(x)}" data-act="carte" data-o="${o.id}" data-x="${x.id}" aria-label="${esc(x.t)} : ${LIB[etatDe(x)]}"><span>${esc(court ? x.t : x.t)}</span></button>`).join('')}</div>
       <p class="small muted">Touchez une carte pour la passer en cours ou validée, avec ses dates.</p>
+      <div class="ligne" style="gap:6px"><span class="small muted" style="font-weight:600">Tout le chapitre :</span><button class="choix" type="button" data-act="chapitre" data-o="${o.id}" data-v="ok" style="min-height:36px;font-size:13px">Tout valider</button><button class="choix" type="button" data-act="chapitre" data-o="${o.id}" data-v="c" style="min-height:36px;font-size:13px">Tout en cours</button><button class="choix" type="button" data-act="chapitre" data-o="${o.id}" data-v="n" style="min-height:36px;font-size:13px">Remettre à zéro</button></div>
       <div class="ligne"><a class="btn petit" href="#/p/faire/${o.id}">Faire ensemble</a><button class="btn blanc petit" type="button" data-act="choisir-epreuve" data-o="${o.id}">${sv.choix === o.id && f.preferences.epreuve === 'choix' ? '✓ Épreuve du jour' : 'Épreuve du jour'}</button><a class="btn blanc petit" href="#/p/objectif/${o.id}">${o.officiel ? 'Détails' : 'Modifier'}</a></div>
     </section>`;
 }
@@ -655,6 +678,7 @@ function detailObjectif(oid) {
     <div class="pile">
       <a class="btn gros plein" href="#/p/faire/${o.id}">${st === 'valide' ? 'Refaire cet objectif' : 'Faire cet objectif ensemble'}</a>
       <button class="btn blanc plein" type="button" data-act="choisir-epreuve" data-o="${o.id}">${sv.choix === o.id && f.preferences.epreuve === 'choix' ? '✓ C\'est l\'épreuve du jour' : 'Choisir comme épreuve du jour'}</button>
+      ${o.officiel ? `<button class="btn blanc plein" type="button" data-act="personnaliser" data-o="${o.id}">Personnaliser pour ${esc(e.prenom)} (copier et modifier)</button>` : ''}
       <button class="btn blanc plein" type="button" data-act="masquer" data-o="${o.id}">${st === 'masque' ? 'Afficher de nouveau pour ' + esc(e.prenom) : 'Masquer pour ' + esc(e.prenom)}</button>
       ${o.officiel ? '' : `<form class="carte" data-form="modif-perso" data-o="${o.id}"><h2>Modifier cet objectif</h2>
         <label class="champ"><span>Matière</span><select class="entree" name="matiere">${D.matieresPossibles(e, f).map((x) => `<option value="${x}" ${x === o.matiere ? 'selected' : ''}>${esc(M(x).long)}</option>`).join('')}</select></label>
@@ -717,10 +741,14 @@ function reglagesParent() {
   return `<a class="retour" href="#/p/compte">${ic('retour', 18)} Compte</a><h1>Réglages</h1>
     <div class="g2"><div class="pile">
       <section class="carte"><h2>Épreuve du jour</h2><div class="seg" role="group">${[['hasard', 'Tirée au hasard'], ['choix', 'Choisie par moi']].map(([v, l]) => `<button type="button" data-act="pref-epreuve" data-v="${v}" aria-pressed="${pf.epreuve === v}">${l}</button>`).join('')}</div>
-        <p class="small muted">${pf.epreuve === 'choix' ? 'Choisissez-la dans Progrès, sur un objectif : « Choisir comme épreuve du jour ».' : 'Un objectif non validé du niveau de l\'enfant, différent chaque jour.'}</p></section>
+        <p class="small muted">${pf.epreuve === 'choix' ? 'Choisissez-la dans Progrès, sur un objectif : « Choisir comme épreuve du jour ».' : 'Un objectif non validé du niveau de l\'enfant, différent chaque jour.'}</p>
+        ${pf.epreuve === 'hasard' ? `<span class="small muted" style="font-weight:600">Tirée parmi ces matières (rien de coché = toutes)</span><div class="ligne">${[...new Set(f.enfants.flatMap((e) => e.matieres))].map((m) => `<label class="ligne" style="gap:6px;font-size:14px;padding:6px 10px;border:1px solid var(--bord);border-radius:999px"><input type="checkbox" data-change="epreuve-mat" value="${m}" ${(D.prefs(f).epreuveMatieres || []).includes(m) ? 'checked' : ''}><i class="point" style="background:${M(m).couleur}"></i>${esc(M(m).nom)}</label>`).join('')}</div>` : ''}</section>
       <section class="carte"><div class="entre"><h2>Rendez-vous</h2><input class="entree" type="time" data-change="heure" value="${esc(pf.heure)}" style="width:130px"></div>
         <div class="jours">${jours.map((l, i) => `<button type="button" data-act="pref-jour" data-j="${i + 1}" class="${pf.jours.includes(i + 1) ? 'fait' : ''}" aria-pressed="${pf.jours.includes(i + 1)}">${l}</button>`).join('')}</div></section>
       <a class="bandeau bleu" href="#/p/programme" style="text-decoration:none;color:inherit"><span><strong>Niveaux scolaires et objectifs</strong><br><span class="small">Objectifs par cycle, pour chaque niveau scolaire</span></span><span>›</span></a>
+      <a class="bandeau bleu" href="#/p/matieres" style="text-decoration:none;color:inherit"><span><strong>Matières</strong><br><span class="small">Toutes les matières, par cycle et par niveau · créer les vôtres</span></span><span>›</span></a>
+      <section class="carte"><h2>Espace enfant</h2>
+        ${[['enfantEtoiles', 'Étoiles à gagner'], ['enfantLecture', 'Bouton « Écouter la consigne »'], ['enfantChoixLibre', 'L\'enfant peut choisir une autre matière que la mission du jour']].map(([k, l]) => `<div class="entre"><span>${l}</span><button class="interrupteur" type="button" role="switch" aria-checked="${D.prefs(f)[k] !== false}" aria-label="${l}" data-act="pref-bool" data-k="${k}"></button></div>`).join('')}</section>
       <section class="carte"><div class="entre"><h2>Enfants</h2><a class="lien" href="#/p/enfants">Gérer</a></div>${f.enfants.map((e) => `<div class="entre"><span class="ligne">${avatar(e.prenom, 30)}${esc(e.prenom)}</span><span class="muted small">${esc(nomNiveau(e.niveau))}</span></div>`).join('')}
         <a class="btn blanc petit" href="#/p/enfants" style="align-self:flex-start">${ic('plus', 16)} Ajouter, modifier ou supprimer</a></section>
       <form class="carte" data-form="infos"><h2>Mes informations</h2>
@@ -823,6 +851,14 @@ const ACT = {
   },
   'suppr-matiere'(el) { if (confirm('Supprimer cette matière et ses objectifs pour tous vos enfants ?')) { D.supprimerMatierePerso(fam().id, el.dataset.id); rendre(); } },
   'seance-m'(el) { const row = el.closest('.rang'); row.querySelector('input[type=hidden]').value = el.dataset.v; row.querySelectorAll('[data-act=seance-m]').forEach((b) => b.setAttribute('aria-pressed', b === el)); },
+  chapitre(el) {
+    const e = enfantCourant(); const o = D.objectif(e, el.dataset.o); const v = el.dataset.v;
+    if (v === 'n' && !confirm('Remettre toutes les cartes de ce chapitre à « Pas encore vu » ?')) return;
+    D.chapitreEntier(e.id, o, v); toast(v === 'ok' ? 'Chapitre validé' : v === 'c' ? 'Chapitre en cours' : 'Chapitre remis à zéro');
+    const { q } = route(); q.set('o', o.id); q.set('m', o.matiere); aller('#/p/progres?' + q.toString());
+  },
+  personnaliser(el) { const id = D.personnaliser(enfantCourant(), el.dataset.o); toast('Copie créée : modifiez-la à votre façon'); aller('#/p/objectif/' + id); },
+  'pref-bool'(el) { const f = fam(); const k = el.dataset.k; D.majFamille(f.id, { preferences: { ...D.prefs(f), [k]: D.prefs(f)[k] === false } }); rendre(); },
   carte(el) { carteOuverte = { o: el.dataset.o, x: el.dataset.x }; rendre(); },
   'fermer-carte'(el, ev) { if (ev.target.closest('[data-stop]') && el.classList.contains('voile')) return; carteOuverte = null; rendre(); },
   'etat-carte'(el) { D.majCarte(enfantCourant().id, carteOuverte.x, { etat: el.dataset.v }); rendre(); },
@@ -910,6 +946,14 @@ const FORMS = {
     D.enregistrerSeance(e.id, { matieres, duree: Number(fd.get('duree')) || 0, note: String(fd.get('note') || '').trim() });
     toast('Session enregistrée'); aller('#/p/enfant');
   },
+  'nouvelle-matiere-perso'(fd, form) {
+    const nom = String(fd.get('nom') || '').trim(); if (!nom) throw new Error('Donnez un nom.');
+    const f = fam(); const id = D.ajouterMatierePerso(f.id, { nom, couleur: fd.get('couleur') });
+    const pour = [...document.querySelectorAll('[data-pour]:checked')].map((x) => x.value);
+    for (const e of f.enfants) if (pour.includes(e.id)) D.majEnfant(f.id, e.id, { matieres: e.matieres.concat(id) });
+    toast('Matière « ' + nom + ' » créée'); rendre();
+  },
+  'maj-matiere-perso'(fd, form) { D.majMatierePerso(fam().id, form.dataset.id, { nom: String(fd.get('nom')).trim(), couleur: fd.get('couleur') }); toast('Matière modifiée'); rendre(); },
   infos(fd) {
     const f = fam(); const ch = { prenom: fd.get('prenom'), nom: fd.get('nom'), tel: fd.get('tel'), gmail: fd.get('gmail') };
     const m = String(fd.get('mdp') || ''); if (m) { if (m.length < 4) throw new Error('Mot de passe : 4 caractères minimum.'); ch.mdp = m; }
@@ -966,6 +1010,7 @@ document.addEventListener('submit', (ev) => {
   catch (err) { montrer(err); }
 });
 document.addEventListener('change', (ev) => {
+  if (ev.target.dataset.change === 'epreuve-mat') { const f = fam(); const ms = [...document.querySelectorAll('[data-change=epreuve-mat]:checked')].map((x) => x.value); D.majFamille(f.id, { preferences: { ...D.prefs(f), epreuveMatieres: ms } }); toast('Épreuve du jour : matières enregistrées'); }
   if (carteOuverte && ev.target.dataset.change === 'carte-date') { D.majCarte(enfantCourant().id, carteOuverte.x, { [ev.target.dataset.k]: ev.target.value }); toast('Date enregistrée'); }
   if (carteOuverte && ev.target.dataset.change === 'carte-note') { D.majCarte(enfantCourant().id, carteOuverte.x, { note: ev.target.value }); toast('Note enregistrée'); }
   if (importLignes && ev.target.name === 'ok') { importLignes[Number(ev.target.value)].ok = ev.target.checked; ev.target.closest('label').style.background = ev.target.checked ? 'var(--fond)' : 'transparent'; }
