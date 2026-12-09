@@ -1,7 +1,7 @@
 // Couche de données de la DÉMO : tout est gardé dans le navigateur (localStorage).
 // En production, ces mêmes fonctions parleront au serveur (tour) et au Google Drive de chaque famille.
 // Seul ce fichier lit et écrit les données.
-import { OBJECTIFS, MATIERES, cycleDe } from './programme.js?v=8';
+import { OBJECTIFS, MATIERES, cycleDe } from './programme.js?v=9';
 
 const CLE = 'eam-demo-v6';
 const CLE_SESSION = 'eam-session-v1';
@@ -121,7 +121,8 @@ const cat = () => lire().catalogue;
 const idDe = (txt) => (txt || 'x').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'x';
 export const matieresCatalogue = () => cat().matieres;
 export function matiere(id, f) {
-  const m = cat().matieres[id]; if (m) return m;
+  const m = cat().matieres[id];
+  if (m) { const o = f && f.surcharges && f.surcharges[id]; return o ? { ...m, ...o, long: o.nom || m.long, nom: o.nom || m.nom } : m; }
   const p = f && (f.matieresPerso || []).find((x) => x.id === id);
   if (p) return { nom: p.nom, long: p.nom, couleur: p.couleur, cycles: [], perso: true };
   return { nom: id, long: id, couleur: '#8A94AD', cycles: [] };
@@ -171,6 +172,13 @@ export function ajouterMatierePerso(fid, { nom, couleur }) {
   const f = famille(fid); f.matieresPerso = f.matieresPerso || [];
   const id = 'mp-' + idDe(nom) + '-' + Math.random().toString(36).slice(2, 5);
   f.matieresPerso.push({ id, nom, couleur: couleur || '#0EA5E9' }); ecrire(); return id;
+}
+export function renommerMatiere(fid, id, { nom, couleur }) {
+  const f = famille(fid);
+  const p = (f.matieresPerso || []).find((x) => x.id === id);
+  if (p) { if (nom) p.nom = nom; if (couleur) p.couleur = couleur; }
+  else { f.surcharges = f.surcharges || {}; f.surcharges[id] = { ...(f.surcharges[id] || {}), ...(nom ? { nom } : {}), ...(couleur ? { couleur } : {}) }; }
+  ecrire();
 }
 export function majMatierePerso(fid, id, ch) { const m = (famille(fid).matieresPerso || []).find((x) => x.id === id); if (m) { Object.assign(m, ch); ecrire(); } }
 export function supprimerMatierePerso(fid, id) {
@@ -290,6 +298,7 @@ export function statut(enfant, o) {
   if (sv.masques.includes(o.id)) return 'masque';
   const e = o.exos.map((x) => sv.exos[x.id]?.etat);
   if (e.length && e.every((x) => x === 'ok')) return 'valide';
+  if (!e.length) return 'afaire';
   if (e.some((x) => x === 'c')) return 'encours';
   const essais = sv.sessions.filter((x) => x.objectif === o.id && x.non > 0).length;
   if (essais >= 1 && e.some((x) => x === 'non')) return 'retravailler';
@@ -324,7 +333,34 @@ export function chapitreEntier(eid, o, etatCible) {
 export function personnaliser(enfant, oid) {
   const o = objectif(enfant, oid); if (!o) return null;
   const id = ajouterObjectifPerso(enfant, { matiere: o.matiere, titre: o.titre, theme: o.theme, exos: o.exos.map((x) => x.t) });
-  const sv = suivi(enfant.id); if (!sv.masques.includes(oid)) sv.masques.push(oid); ecrire(); return id;
+  const sv = suivi(enfant.id); const copie = sv.perso.find((x) => x.id === id); copie.source = oid;
+  o.exos.forEach((x, i) => { if (sv.exos[x.id]) sv.exos[copie.exos[i].id] = { ...sv.exos[x.id] }; });
+  if (sv.choix === oid) sv.choix = id;
+  if (!sv.masques.includes(oid)) sv.masques.push(oid); ecrire(); return id;
+}
+// Modifier un chapitre ou ses cartes : un chapitre officiel devient d'abord une copie de la famille (états gardés)
+const persoDe = (enfant, oid) => { const o = objectif(enfant, oid); if (!o) return null; return o.officiel ? personnaliser(enfant, oid) : oid; };
+export function renommerChapitre(enfant, oid, titre) { const id = persoDe(enfant, oid); const o = suivi(enfant.id).perso.find((x) => x.id === id); o.titre = titre; ecrire(); return id; }
+export function supprimerChapitre(enfant, oid) {
+  const o = objectif(enfant, oid); const sv = suivi(enfant.id);
+  if (o.officiel) { if (!sv.masques.includes(oid)) sv.masques.push(oid); } else sv.perso = sv.perso.filter((x) => x.id !== oid);
+  ecrire();
+}
+export function ajouterChapitre(enfant, { matiere: m, titre, theme, cartes }) { return ajouterObjectifPerso(enfant, { matiere: m, titre, theme: theme || 'Mes chapitres', exos: cartes && cartes.length ? cartes : [] }); }
+export function ajouterCartes(enfant, oid, textes) {
+  const id = persoDe(enfant, oid); const o = suivi(enfant.id).perso.find((x) => x.id === id);
+  for (const t of textes) o.exos.push({ id: id + '-e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t });
+  ecrire(); return id;
+}
+export function modifierCarte(enfant, oid, exId, t) {
+  const o0 = objectif(enfant, oid); const i = o0.exos.findIndex((x) => x.id === exId);
+  const id = persoDe(enfant, oid); const o = suivi(enfant.id).perso.find((x) => x.id === id);
+  o.exos[i].t = t; ecrire(); return { oid: id, exId: o.exos[i].id };
+}
+export function supprimerCarte(enfant, oid, exId) {
+  const o0 = objectif(enfant, oid); const i = o0.exos.findIndex((x) => x.id === exId);
+  const id = persoDe(enfant, oid); const o = suivi(enfant.id).perso.find((x) => x.id === id);
+  const ex = o.exos.splice(i, 1)[0]; if (ex) delete suivi(enfant.id).exos[ex.id]; ecrire(); return id;
 }
 export function marquer(eid, o, exId, ok) {
   const sv = suivi(eid); const avant = sv.exos[exId] || {};
@@ -357,7 +393,7 @@ export function joursTravailles(eid) {
 export function majSuivi(eid, champs) { Object.assign(suivi(eid), champs); ecrire(); }
 export function basculerMasque(eid, oid) { const sv = suivi(eid); sv.masques = sv.masques.includes(oid) ? sv.masques.filter((x) => x !== oid) : sv.masques.concat(oid); ecrire(); }
 export function ajouterObjectifPerso(enfant, { matiere, titre, theme, exos }) {
-  const id = 'perso-' + Date.now().toString(36);
+  const id = 'perso-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   suivi(enfant.id).perso.push({ id, matiere, niveau: enfant.niveau, theme: theme || 'Ajouté par vous', titre, officiel: false, exos: exos.map((t, i) => ({ id: id + '-e' + (i + 1), t })) });
   ecrire(); return id;
 }

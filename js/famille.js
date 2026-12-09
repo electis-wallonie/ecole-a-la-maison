@@ -1,8 +1,8 @@
 // App de la famille : landing, inscription, clé, connexion, choix Parent / Enfant,
 // espace enfant, espace parent et vue spectateur. Routage par « # ».
-import * as D from './store.js?v=8';
-import { CYCLES, nomNiveau, cycleDe } from './programme.js?v=8';
-import { esc, logo, ic, etoile, toast, copier, lireAVoixHaute, avatar, lignesDuPdf, nettoyer } from './ui.js?v=8';
+import * as D from './store.js?v=9';
+import { CYCLES, nomNiveau, cycleDe } from './programme.js?v=9';
+import { esc, logo, ic, etoile, toast, copier, lireAVoixHaute, avatar, lignesDuPdf, nettoyer } from './ui.js?v=9';
 
 const M = (id) => D.matiere(id, D.session() ? D.famille(D.session().fid) : null);
 
@@ -56,11 +56,12 @@ function rendre() {
   }
   $app.innerHTML = barreDemo() + html;
   window.scrollTo(0, 0);
-  const auto = $app.querySelector('[autofocus]'); if (auto) auto.focus();
+  const auto = $app.querySelector('[autofocus]'); if (auto) auto.focus({ preventScroll: true });
+  $app.querySelectorAll('.onglets a[aria-current=page]').forEach((x) => { const n = x.parentNode; n.scrollLeft = x.offsetLeft - n.offsetLeft - 90; });
 }
 
 function barreDemo() {
-  return `<div class="demo-bar"><span>Démo (version 8) : les données restent sur cet appareil.</span><a href="tour/">Ouvrir la tour</a><button type="button" data-act="reset">Tout remettre à zéro</button></div>`;
+  return `<div class="demo-bar"><span>Démo (version 9) : les données restent sur cet appareil.</span><a href="tour/">Ouvrir la tour</a><button type="button" data-act="reset">Tout remettre à zéro</button></div>`;
 }
 
 // ---------- public ----------
@@ -218,24 +219,35 @@ function installation(n) {
 // ---------- import d'un document (PDF ou liste) ----------
 function importer(q) {
   const f = fam(); const e = f.enfants.find((x) => x.id === q.get('e')) || enfantCourant();
-  const mats = D.matieresPossibles(e, f);
-  const m = q.get('m') && mats.includes(q.get('m')) ? q.get('m') : (e.matieres[0] || mats[0]);
-  const tete = `<a class="retour" href="#/p/enfant">${ic('retour', 18)} ${esc(e.prenom)}</a><h1>Importer un document</h1>
-    <p class="muted">Pour ${esc(e.prenom)} (${esc(nomNiveau(e.niveau))}). L'app propose une ligne par objectif : vous relisez et vous gardez ce qui compte.</p>`;
+  const m = q.get('m') && e.matieres.includes(q.get('m')) ? q.get('m') : e.matieres[0] || '';
+  const tete = `<a class="retour" href="#/p/progres${m ? '?m=' + m : ''}">${ic('retour', 18)} Programme</a><h1>Importer un programme</h1>
+    <ol class="etapes-imp"><li ${!importLignes ? 'class="ici"' : ''}>Le document</li><li ${importLignes ? 'class="ici"' : ''}>Vous relisez</li><li>Vous rangez</li></ol>`;
   if (importLignes) {
     const n = importLignes.filter((l) => l.ok).length;
-    return tete + `<form class="carte" data-form="import-valider" data-e="${e.id}" style="max-width:820px">
-      <div class="entre"><h2>${importLignes.length} ligne${importLignes.length > 1 ? 's' : ''} trouvée${importLignes.length > 1 ? 's' : ''}</h2><span class="ligne"><button class="lien" type="button" data-act="import-tout" data-v="1">Tout cocher</button><button class="lien" type="button" data-act="import-tout" data-v="0">Tout décocher</button></span></div>
-      <label class="champ"><span>Matière de ces objectifs</span><select class="entree" name="matiere">${mats.map((x) => `<option value="${x}" ${x === m ? 'selected' : ''}>${esc(M(x).long)}</option>`).join('')}</select></label>
-      <div class="pile" style="gap:6px">${importLignes.map((l, i) => `<label class="ligne" style="flex-wrap:nowrap;align-items:flex-start;padding:8px 10px;border-radius:10px;background:${l.ok ? 'var(--fond)' : 'transparent'}"><input type="checkbox" name="ok" value="${i}" ${l.ok ? 'checked' : ''} style="width:20px;height:20px;margin-top:10px"><textarea class="entree" name="t${i}" rows="2" style="min-height:0;font-size:14px">${esc(l.t)}</textarea></label>`).join('')}</div>
-      <p class="small muted">Chaque ligne gardée devient un objectif avec un premier exercice « vérifier ensemble ». Vous pourrez ajouter des exercices dans chaque objectif.</p>
-      <div class="ligne"><button class="btn" type="submit">Ajouter les objectifs cochés</button><button class="btn blanc" type="button" data-act="import-annuler">Recommencer</button></div></form>`;
+    const chap = m ? D.objectifsDe(e).filter((o) => o.matiere === m && D.statut(e, o) !== 'masque') : [];
+    return tete + `<form class="pile" data-form="import-valider" data-e="${e.id}" style="max-width:820px">
+      <section class="carte"><div class="entre"><h2>1. Gardez les bonnes lignes</h2><span class="ligne"><button class="lien" type="button" data-act="import-tout" data-v="1">Tout cocher</button><button class="lien" type="button" data-act="import-tout" data-v="0">Tout décocher</button></span></div>
+      <p class="small muted">${importLignes.length} ligne(s) trouvée(s). Décochez ce qui ne sert pas, corrigez le texte si besoin.</p>
+      <div class="pile" style="gap:6px;max-height:46vh;overflow:auto">${importLignes.map((l, i) => `<label class="ligne" style="flex-wrap:nowrap;align-items:flex-start;padding:8px 10px;border-radius:10px;background:${l.ok ? 'var(--fond)' : 'transparent'}"><input type="checkbox" name="ok" value="${i}" ${l.ok ? 'checked' : ''} style="width:20px;height:20px;margin-top:10px"><textarea class="entree" name="t${i}" rows="2" style="min-height:0;font-size:14px">${esc(l.t)}</textarea></label>`).join('')}</div></section>
+      <section class="carte"><h2>2. Dans quelle matière ?</h2>
+        <div class="ligne">${e.matieres.map((x) => `<label class="choix-radio"><input type="radio" name="matiere" value="${x}" ${x === m ? 'checked' : ''} data-change="imp-mat"><span><i class="point" style="background:${M(x).couleur}"></i>${esc(M(x).nom)}</span></label>`).join('')}
+        <label class="choix-radio"><input type="radio" name="matiere" value="__nouvelle" ${!m ? 'checked' : ''}><span>+ Nouvelle matière</span></label></div>
+        <input class="entree" name="nouvelle" placeholder="Nom de la nouvelle matière (ex. Coran)"></section>
+      <section class="carte"><h2>3. Comment les ranger ?</h2>
+        <label class="choix-radio large"><input type="radio" name="mode" value="chapitres" checked><span><strong>Chaque ligne devient un chapitre</strong><small>Idéal pour une liste d'objectifs du programme. Vous ajouterez les cartes ensuite.</small></span></label>
+        <label class="choix-radio large"><input type="radio" name="mode" value="un"><span><strong>Toutes les lignes deviennent les cartes d'un nouveau chapitre</strong><small>Idéal pour une liste d'exercices.</small></span></label>
+        <input class="entree" name="titre" placeholder="Nom du nouveau chapitre (ex. Les tables)">
+        ${chap.length ? `<label class="choix-radio large"><input type="radio" name="mode" value="existant"><span><strong>Les ajouter comme cartes à un chapitre existant</strong><small>Pour compléter ce que vous avez déjà.</small></span></label>
+        <select class="entree" name="chapitre">${chap.map((o) => `<option value="${o.id}">${esc(o.titre)}</option>`).join('')}</select>` : ''}</section>
+      <div class="erreur" data-erreur hidden></div>
+      <div class="ligne"><button class="btn" type="submit">Ajouter (${n} ligne${n > 1 ? 's' : ''})</button><button class="btn blanc" type="button" data-act="import-annuler">Recommencer</button></div></form>`;
   }
-  return tete + `<div class="g2" style="max-width:900px">
-    <form class="carte" data-form="import-pdf" data-e="${e.id}"><h2>Un PDF</h2><p class="small muted">Un document avec du texte (pas une photo scannée).</p>
-      <input class="entree" type="file" name="pdf" accept="application/pdf" required style="padding:10px;height:auto">
+  return tete + `<p class="muted" style="max-width:760px">Pour ${esc(e.prenom)}. Donnez le programme de l'école, une liste d'objectifs ou d'exercices : l'app en fait une liste, vous gardez ce qui compte. Vous pourrez toujours compléter à la main.</p>
+    <div class="g2" style="max-width:900px">
+    <form class="carte" data-form="import-pdf" data-e="${e.id}"><h2>${ic('partager', 20, 2)} Un PDF</h2><p class="small muted">Programme officiel, fiche de l'école, cahier… (un document avec du texte, pas une photo).</p>
+      <label class="depot"><input type="file" name="pdf" accept="application/pdf" required data-change="nom-fichier"><span data-nom>Toucher ici pour choisir le PDF</span></label>
       <div class="erreur" data-erreur hidden></div><button class="btn" type="submit">Lire le PDF</button></form>
-    <form class="carte" data-form="import-texte" data-e="${e.id}"><h2>Une liste collée</h2><p class="small muted">Un objectif par ligne, copié depuis un mail, un site ou un document.</p>
+    <form class="carte" data-form="import-texte" data-e="${e.id}"><h2>${ic('crayon', 20, 2)} Une liste collée</h2><p class="small muted">Copiée d'un mail, d'un site ou tapée : une ligne = un élément.</p>
       <textarea class="entree" name="texte" rows="6" required placeholder="Connaître les jours de la semaine&#10;Compter jusqu'à 20&#10;Écrire son prénom en attaché"></textarea>
       <div class="erreur" data-erreur hidden></div><button class="btn" type="submit">Lire la liste</button></form></div>`;
 }
@@ -334,13 +346,13 @@ function bravo(e, n) {
 function coque(actif, contenu) {
   const f = fam(); const e = enfantCourant();
   const nb = f.enfants.reduce((a, x) => a + D.suivi(x.id).aVerifier.length, 0);
-  const items = [['jour', "Aujourd'hui", '#/p', 'jour', nb], ['enfant', f.enfants.length > 1 ? 'Enfants' : e.prenom, f.enfants.length > 1 ? '#/p/enfants' : '#/p/enfant', 'enfant'], ['progres', 'Progrès', '#/p/progres', 'progres'], ['compte', 'Compte', '#/p/compte', 'compte']];
+  const items = [['jour', "Aujourd'hui", '#/p', 'jour', nb], ['enfant', f.enfants.length > 1 ? 'Enfants' : e.prenom, f.enfants.length > 1 ? '#/p/enfants' : '#/p/enfant', 'enfant'], ['progres', 'Programme', '#/p/progres', 'progres'], ['compte', 'Compte', '#/p/compte', 'compte']];
   const nav = (cls) => items.map(([id, l, h, icn, n]) => `<a class="${cls}" href="${h}" ${id === actif ? 'aria-current="page"' : ''}>${ic(icn, cls === 'nav' ? 20 : 22)}<span>${esc(l)}</span>${n && cls === 'nav' ? `<span class="pastille">${n}</span>` : ''}</a>`).join('');
   const a = D.acces(f.id);
   return `<div class="shell"><nav class="side" aria-label="Navigation"><div class="marque">${logo(34)}<span>${esc(D.reglages().nomApp)}</span></div>${nav('nav')}
     <div class="side-bas"><a class="nav" href="#/qui" data-act="vers-enfant" style="border:1px dashed var(--bord-f);color:var(--bleu-f)">${ic('bascule')} Passer en mode enfant</a>
       <div class="ligne" style="padding:12px;border:1px solid var(--bord);border-radius:10px">${avatar(f.prenom, 32)}<div><div style="font-weight:600;font-size:14px">${esc(f.prenom)} · parent</div><div class="small muted">${a.actif ? 'Actif · ' + a.jours + ' jours' : 'Accès terminé'}</div></div></div></div></nav>
-    <main class="main">${contenu}</main><nav class="tabbar" aria-label="Navigation">${nav('')}</nav></div>${fenetreCarte()}`;
+    <main class="main">${contenu}</main><nav class="tabbar" aria-label="Navigation">${nav('')}</nav></div>${fenetre()}`;
 }
 function puceEnfants() {
   const f = fam(); const e = enfantCourant();
@@ -356,12 +368,12 @@ function espaceParent(p, q) {
     case 'historique': return coque('enfant', historique());
     case 'acquis': return coque('enfant', acquis());
     case 'programme': return coque('compte', programmeNiveaux(q));
-    case 'matieres': return coque('compte', pageMatieres(q));
+    case 'matieres': return coque('progres', progres(q));
     case 'enfants': return coque('enfant', mesEnfants());
     case 'progres': return coque('progres', progres(q));
     case 'objectif': return coque('progres', detailObjectif(p[2]));
     case 'ajouter': return coque('progres', ajouterObjectif(q));
-    case 'importer': return coque('enfant', importer(q));
+    case 'importer': return coque('progres', importer(q));
     case 'compte': return coque('compte', compte());
     case 'reglages': return coque('compte', reglagesParent());
     default: return coque('jour', aujourdhui());
@@ -510,7 +522,7 @@ function reglagesEnfant() {
       <section class="carte"><h2>Programme</h2>
         <div class="seg" role="group" aria-label="Programme">${[['officiel', 'Programme officiel'], ['perso', 'Mes objectifs seulement']].map(([v, l]) => `<button type="button" data-act="programme" data-v="${v}" aria-pressed="${(e.programme || 'officiel') === v}">${l}</button>`).join('')}</div>
         <p class="small muted">${(e.programme || 'officiel') === 'officiel' ? 'Les objectifs officiels de son niveau, plus ceux que vous ajoutez.' : 'Seulement les objectifs que vous avez ajoutés ou importés.'}</p>
-        <div class="ligne"><a class="btn blanc petit" href="#/p/ajouter?m=${e.matieres[0] || ''}">${ic('plus', 18)} Ajouter un objectif</a><a class="btn blanc petit" href="#/p/importer?e=${e.id}">Importer un document</a></div></section>
+        <div class="ligne"><a class="btn blanc petit" href="#/p/progres">${ic('crayon', 18)} Gérer le programme</a><a class="btn blanc petit" href="#/p/importer?e=${e.id}">Importer un document</a></div></section>
       <section class="carte" id="matieres"><h2>Matières suivies</h2><form class="pile" data-form="matieres" style="gap:8px">${possibles.map((m) => `<label class="entre" style="font-size:15px"><span class="ligne"><input type="checkbox" name="m" value="${m}" ${e.matieres.includes(m) ? 'checked' : ''} style="width:20px;height:20px"><i class="point" style="background:${M(m).couleur}"></i>${esc(M(m).long)}${M(m).perso ? ' <span class="puce jaune">À vous</span>' : ''}</span>${M(m).perso ? `<button class="lien" type="button" data-act="suppr-matiere" data-id="${m}" style="color:var(--rouge-t)">Supprimer</button>` : ''}</label>`).join('')}<button class="btn blanc petit" type="submit" style="align-self:flex-start">Enregistrer la liste</button></form>
         <form class="ligne" data-form="matiere-perso" style="flex-wrap:nowrap;border-top:1px solid #EEF1F8;padding-top:12px"><input class="entree" name="nom" placeholder="Créer une matière (ex. Arabe, Anglais, Piano)" required><input type="color" name="couleur" value="#0EA5E9" aria-label="Couleur" style="width:46px;height:46px;border:1px solid var(--bord-f);border-radius:12px;padding:4px;background:#fff;flex-shrink:0"><button class="btn petit" type="submit">Créer</button></form>
         <p class="small muted">Une matière que vous créez sert à tous vos enfants. Ajoutez-y vos objectifs avec « Ajouter un objectif » ou « Importer un document ».</p></section>
@@ -601,57 +613,96 @@ function programmeNiveaux(q) {
       <div class="pile">${detail || '<section class="carte"><p class="muted">Choisissez un niveau pour voir ses enseignements et ses objectifs.</p></section>'}</div></div>`;
 }
 
-function progres(q) {
-  const e = enfantCourant(); const cyc = cycleDe(e.niveau);
-  const niveau = q.get('n') || e.niveau;
-  const vue = { ...e, niveau };
-  const mats = e.matieres.length ? e.matieres : D.matieresDuNiveau(e.niveau);
-  const m = q.get('m') && mats.includes(q.get('m')) ? q.get('m') : mats[0];
-  const os = D.objectifsDe(vue).filter((o) => o.matiere === m);
-  const visibles = os.filter((o) => D.statut(vue, o) !== 'masque'); const masques = os.filter((o) => D.statut(vue, o) === 'masque');
-  const themes = [...new Set(visibles.map((o) => o.theme))];
-  const sym = { valide: '✓', encours: '•', retravailler: '!', afaire: '', masque: '' };
-  const lib = (o) => { const st = D.statut(vue, o); const sv = D.suivi(e.id); const n = o.exos.filter((x) => sv.exos[x.id]?.etat === 'ok').length;
-    return { valide: 'Validé', encours: 'En cours · ' + n + ' sur ' + o.exos.length, retravailler: 'À retravailler', afaire: 'À faire · ' + o.exos.length + ' exercice' + (o.exos.length > 1 ? 's' : ''), masque: 'Masqué' }[st]; };
-  const ligne = (o) => `<a class="obj" href="#/p/objectif/${o.id}?n=${niveau}"><span class="statut ${D.statut(vue, o)}">${sym[D.statut(vue, o)]}</span><span><strong>${esc(o.titre)}</strong>${o.officiel ? '' : ' <span class="puce jaune">Ajouté par vous</span>'}<br><span class="small muted">${lib(o)}</span></span></a>`;
-  const vueListe = q.get('v') === 'liste';
-  const lien = (ch) => { const p = new URLSearchParams({ n: niveau, m, ...(vueListe ? { v: 'liste' } : {}), ...ch }); return '#/p/progres?' + p.toString(); };
-  const entete = `<header class="entre"><div><span class="muted">${esc(e.prenom)} · ${esc(nomNiveau(e.niveau))}</span><h1>Progrès</h1></div><a class="btn petit" href="#/p/ajouter?m=${m}&n=${niveau}">${ic('plus', 18)} Ajouter</a></header>
-    ${puceEnfants()}
-    <div class="entre"><div class="seg" role="group" aria-label="Niveau">${cyc.niveaux.map(([n]) => `<button type="button" data-act="aller" data-h="#/p/progres?n=${n}&m=${m}${vueListe ? '&v=liste' : ''}" aria-pressed="${n === niveau}">${n}</button>`).join('')}</div>
-      <div class="seg" role="group" aria-label="Affichage"><button type="button" data-act="aller" data-h="${lien({ v: 'cartes' })}" aria-pressed="${!vueListe}">Cartes</button><button type="button" data-act="aller" data-h="${lien({ v: 'liste' })}" aria-pressed="${vueListe}">Liste</button></div></div>
-    <div class="ligne">${mats.map((x) => `<button class="choix" type="button" data-act="aller" data-h="#/p/progres?n=${niveau}&m=${x}${vueListe ? '&v=liste' : ''}" aria-pressed="${x === m}"><i class="point" style="background:${M(x).couleur}"></i>${esc(M(x).nom)}</button>`).join('')}</div>
-    ${niveau !== e.niveau ? `<div class="bandeau bleu"><span>Vous regardez le niveau ${esc(niveau)}. ${esc(e.prenom)} est en ${esc(e.niveau)}.</span></div>` : ''}`;
-  if (!vueListe) return entete + vueCartes(e, vue, visibles, q.get('o'), lien);
-  return entete + `
-    <section class="carte" style="gap:4px">${themes.length ? themes.map((t) => `<div class="theme">${esc(t)}</div>${visibles.filter((o) => o.theme === t).map(ligne).join('')}`).join('') : '<p class="muted">Pas encore d\'objectif pour cette matière à ce niveau dans la démo.</p>'}</section>
-    ${masques.length ? `<section class="carte" style="gap:4px"><h2>Masqués pour ${esc(e.prenom)}</h2>${masques.map(ligne).join('')}</section>` : ''}`;
-}
+// ---------- PROGRAMME : tout se gère ici, par le parent (matières, chapitres, cartes, import) ----------
+const COULEURS = ['#2F5BEA', '#8B5CF6', '#16A34A', '#F59E0B', '#EC4899', '#0EA5E9', '#EF4444', '#14213D'];
+let feuille = null; // fenêtre ouverte : { type: 'matiere' | 'matiere-edit' | 'chapitre' | 'chapitre-edit' | 'cartes', ... }
+const nuancier = (sel) => `<div class="ligne" role="radiogroup" aria-label="Couleur">${COULEURS.map((c, i) => `<label style="cursor:pointer"><input type="radio" name="couleur" value="${c}" ${(sel ? c === sel : i === 0) ? 'checked' : ''} class="sr"><span class="pastille-c" style="background:${c}"></span></label>`).join('')}</div>`;
+const boutonTable = '<button class="lien" type="button" data-act="remplir-table" style="align-self:flex-start">Remplir avec une table (× ou +)</button>';
 
-function vueCartes(e, vue, visibles, oid, lien) {
-  if (!visibles.length) return `<section class="carte"><p class="muted">Pas encore de chapitre dans cette matière à ce niveau. Ajoutez-en avec « Ajouter », ou importez un document depuis la fiche de l'enfant.</p></section>`;
-  const o = visibles.find((x) => x.id === oid) || visibles.find((x) => D.statut(vue, x) !== 'valide') || visibles[0];
-  const sv = D.suivi(e.id); const f = fam();
+function progres(q) {
+  const f = fam(); const e = enfantCourant();
+  const mats = e.matieres;
+  const m = q.get('m') && mats.includes(q.get('m')) ? q.get('m') : mats[0];
+  const lien = (ch) => '#/p/progres?' + new URLSearchParams({ m, ...ch }).toString();
+  const tete = `<header class="entre"><div><span class="muted">${esc(e.prenom)} · ${esc(nomNiveau(e.niveau))}</span><h1>Programme</h1></div>
+      <a class="btn jaune petit" href="#/p/importer?m=${m || ''}">${ic('partager', 18, 2)} Importer</a></header>
+    ${puceEnfants()}
+    <nav class="onglets" aria-label="Matières"><a href="#" data-act="feuille" data-type="matiere" class="ajout">+ Matière</a>${mats.map((x) => `<a href="#/p/progres?m=${x}" ${x === m ? 'aria-current="page"' : ''}><i class="point" style="background:${M(x).couleur};margin-right:6px"></i>${esc(M(x).nom)}</a>`).join('')}</nav>`;
+  if (!m) return tete + `<section class="carte center" style="align-items:center;padding:32px"><h2>Pas encore de matière pour ${esc(e.prenom)}</h2><p class="muted">Ajoutez une matière, ou importez directement un programme.</p>
+      <div class="ligne" style="justify-content:center"><button class="btn" type="button" data-act="feuille" data-type="matiere">+ Ajouter une matière</button><a class="btn blanc" href="#/p/importer">Importer un programme</a></div></section>`;
+  const tous = D.objectifsDe(e).filter((o) => o.matiere === m);
+  const visibles = tous.filter((o) => D.statut(e, o) !== 'masque'); const retires = tous.filter((o) => D.statut(e, o) === 'masque');
+  const mm = M(m);
+  const enteteMat = `<section class="carte" style="gap:6px;border-left:0"><div class="entre"><h2 class="ligne" style="gap:10px;font-size:20px;font-weight:700"><i class="point" style="background:${mm.couleur};width:14px;height:14px"></i>${esc(mm.long || mm.nom)}</h2>
+      <span class="ligne" style="flex-wrap:nowrap;gap:4px"><button class="btn blanc petit" type="button" data-act="feuille" data-type="matiere-edit" data-m="${m}">Modifier</button></span></div>
+      ${mm.description ? `<p class="small muted">${esc(mm.description)}</p>` : ''}</section>`;
+  if (!visibles.length) return tete + enteteMat + `<section class="carte center" style="align-items:center;padding:28px"><h2>Aucun chapitre dans ${esc(mm.nom)}</h2><p class="muted">Créez vos chapitres et leurs cartes à la main, importez un document, ou les deux.</p>
+      <div class="ligne" style="justify-content:center"><button class="btn" type="button" data-act="feuille" data-type="chapitre" data-m="${m}">+ Créer un chapitre</button><a class="btn blanc" href="#/p/importer?m=${m}">Importer (PDF ou liste)</a></div></section>${blocRetires(retires)}`;
+  const o = visibles.find((x) => x.id === q.get('o')) || visibles.find((x) => D.statut(e, x) !== 'valide') || visibles[0];
+  const sv = D.suivi(e.id);
   const etatDe = (x) => { const st = sv.exos[x.id]?.etat; return st === 'ok' ? 'ok' : st === 'c' ? 'c' : st === 'non' ? 'non' : 'n'; };
   const nbOk = o.exos.filter((x) => etatDe(x) === 'ok').length;
-  const court = o.exos.every((x) => x.t.length <= 14);
+  const court = o.exos.length && o.exos.every((x) => x.t.length <= 14);
   const LIB = { n: 'Pas encore vu', c: 'En cours', non: 'À revoir', ok: 'Validé' };
-  const desc = M(o.matiere).description;
-  return `${desc ? `<p class="small muted" style="margin-top:-4px">${esc(desc)}</p>` : ''}<nav class="onglets" aria-label="Chapitres">${visibles.map((x) => `<a href="${lien({ o: x.id })}" ${x.id === o.id ? 'aria-current="page"' : ''} title="${esc(x.titre)}">${D.statut(vue, x) === 'valide' ? '<span class="v">✓</span>' : ''}${esc(x.titre)}</a>`).join('')}</nav>
+  return tete + enteteMat + `<nav class="onglets" aria-label="Chapitres"><a href="#" data-act="feuille" data-type="chapitre" data-m="${m}" class="ajout">+ Chapitre</a>${visibles.map((x) => `<a href="${lien({ o: x.id })}" ${x.id === o.id ? 'aria-current="page"' : ''} title="${esc(x.titre)}">${D.statut(e, x) === 'valide' ? '<span class="v">✓</span>' : ''}${esc(x.titre)}</a>`).join('')}</nav>
     <section class="carte">
-      <div class="entre"><div><span class="small muted" style="font-weight:600">${esc(o.theme)}${o.officiel ? '' : ' · ajouté par vous'}</span><h2 style="font-size:20px;font-weight:700">${esc(o.titre)}</h2></div><strong style="white-space:nowrap">${nbOk} / ${o.exos.length}</strong></div>
-      <div class="barre"><i style="width:${Math.round(nbOk / o.exos.length * 100)}%;background:var(--vert)"></i></div>
+      <div class="entre" style="align-items:flex-start"><div><span class="small muted" style="font-weight:600">${esc(o.theme)}${o.officiel ? ' · programme officiel' : ' · à vous'}</span><h2 style="font-size:20px;font-weight:700">${esc(o.titre)}</h2></div>
+        <span class="ligne" style="flex-wrap:nowrap"><strong style="white-space:nowrap">${nbOk} / ${o.exos.length}</strong><button class="btn blanc petit" type="button" data-act="feuille" data-type="chapitre-edit" data-o="${o.id}">Modifier</button></span></div>
+      <div class="barre"><i style="width:${o.exos.length ? Math.round(nbOk / o.exos.length * 100) : 0}%;background:var(--vert)"></i></div>
       <div class="legende"><span><i class="k-ok"></i>Validé</span><span><i class="k-c"></i>En cours</span><span><i class="k-non"></i>À revoir</span><span><i class="k-n"></i>Pas encore vu</span></div>
-      <div class="cartes ${court ? 'court' : ''}">${o.exos.map((x, i) => `<button type="button" class="carte-ex k-${etatDe(x)}" data-act="carte" data-o="${o.id}" data-x="${x.id}" aria-label="${esc(x.t)} : ${LIB[etatDe(x)]}"><span>${esc(court ? x.t : x.t)}</span></button>`).join('')}</div>
-      <p class="small muted">Touchez une carte pour la passer en cours ou validée, avec ses dates.</p>
+      <div class="cartes ${court || !o.exos.length ? 'court' : ''}">${o.exos.map((x) => `<button type="button" class="carte-ex k-${etatDe(x)}" data-act="carte" data-o="${o.id}" data-x="${x.id}" aria-label="${esc(x.t)} : ${LIB[etatDe(x)]}"><span>${esc(x.t)}</span></button>`).join('')}<button type="button" class="carte-ex carte-plus" data-act="feuille" data-type="cartes" data-o="${o.id}" aria-label="Ajouter des cartes">+</button></div>
+      <p class="small muted">Touchez une carte pour la passer en cours ou validée (avec ses dates), modifier son texte ou la supprimer. « + » ajoute des cartes.</p>
       <div class="ligne" style="gap:6px"><span class="small muted" style="font-weight:600">Tout le chapitre :</span><button class="choix" type="button" data-act="chapitre" data-o="${o.id}" data-v="ok" style="min-height:36px;font-size:13px">Tout valider</button><button class="choix" type="button" data-act="chapitre" data-o="${o.id}" data-v="c" style="min-height:36px;font-size:13px">Tout en cours</button><button class="choix" type="button" data-act="chapitre" data-o="${o.id}" data-v="n" style="min-height:36px;font-size:13px">Remettre à zéro</button></div>
-      <div class="ligne"><a class="btn petit" href="#/p/faire/${o.id}">Faire ensemble</a><button class="btn blanc petit" type="button" data-act="choisir-epreuve" data-o="${o.id}">${sv.choix === o.id && f.preferences.epreuve === 'choix' ? '✓ Épreuve du jour' : 'Épreuve du jour'}</button><a class="btn blanc petit" href="#/p/objectif/${o.id}">${o.officiel ? 'Détails' : 'Modifier'}</a></div>
-    </section>`;
+      <div class="ligne"><a class="btn petit" href="#/p/faire/${o.id}">Faire ensemble</a><button class="btn blanc petit" type="button" data-act="choisir-epreuve" data-o="${o.id}">${sv.choix === o.id && f.preferences.epreuve === 'choix' ? '✓ Épreuve du jour' : 'Épreuve du jour'}</button></div>
+    </section>${blocRetires(retires)}`;
+}
+function blocRetires(retires0) {
+  const e = enfantCourant(); const copies = new Set(D.suivi(e.id).perso.map((x) => x.source).filter(Boolean));
+  const retires = retires0.filter((o) => !copies.has(o.id)); if (!retires.length) return '';
+  return `<details class="carte" style="gap:6px"><summary class="small muted" style="cursor:pointer;font-weight:600">Chapitres retirés (${retires.length})</summary>${retires.map((o) => `<div class="entre small"><span>${esc(o.titre)}</span><button class="lien" type="button" data-act="masquer" data-o="${o.id}">Remettre</button></div>`).join('')}</details>`;
+}
+
+function fenetre() {
+  if (carteOuverte) return fenetreCarte();
+  if (!feuille) return '';
+  const e = enfantCourant(); const f = fam(); let corps = '';
+  const titre = { matiere: 'Ajouter une matière', 'matiere-edit': 'Modifier la matière', chapitre: 'Nouveau chapitre', 'chapitre-edit': 'Modifier le chapitre', cartes: 'Ajouter des cartes' }[feuille.type];
+  if (feuille.type === 'matiere') {
+    const dispo = D.matieresDuNiveau(e.niveau).concat((f.matieresPerso || []).map((x) => x.id)).filter((x) => !e.matieres.includes(x));
+    corps = `<form class="pile" data-form="f-matiere"><label class="champ"><span>Nom de la nouvelle matière</span><input class="entree" name="nom" required autofocus placeholder="ex. Coran, Arabe, Anglais, Piano"></label>
+      <div class="champ"><span>Couleur</span>${nuancier()}</div>
+      ${f.enfants.length > 1 ? `<div class="champ"><span>Pour</span><div class="ligne">${f.enfants.map((x) => `<label class="ligne" style="gap:6px"><input type="checkbox" name="pour" value="${x.id}" ${x.id === e.id ? 'checked' : ''}>${esc(x.prenom)}</label>`).join('')}</div></div>` : ''}
+      <div class="erreur" data-erreur hidden></div><button class="btn plein" type="submit">Créer la matière</button></form>
+      ${dispo.length ? `<div class="pile" style="gap:8px;border-top:1px solid #EEF1F8;padding-top:14px"><span class="small muted" style="font-weight:600">Ou remettre une matière du programme</span><div class="ligne">${dispo.map((x) => `<button class="choix" type="button" data-act="remettre-matiere" data-m="${x}"><i class="point" style="background:${M(x).couleur}"></i>${esc(M(x).nom)}</button>`).join('')}</div></div>` : ''}`;
+  }
+  if (feuille.type === 'matiere-edit') {
+    const mm = M(feuille.m);
+    corps = `<form class="pile" data-form="f-matiere-edit"><label class="champ"><span>Nom</span><input class="entree" name="nom" value="${esc(mm.nom)}" required></label>
+      <div class="champ"><span>Couleur</span>${nuancier(mm.couleur)}</div><button class="btn plein" type="submit">Enregistrer</button></form>
+      <div class="pile" style="gap:8px;border-top:1px solid #EEF1F8;padding-top:14px">
+        <button class="btn blanc plein" type="button" data-act="retirer-matiere" data-m="${feuille.m}">Retirer « ${esc(mm.nom)} » de la liste de ${esc(e.prenom)}</button>
+        ${mm.perso ? `<button class="lien" type="button" data-act="suppr-matiere" data-id="${feuille.m}" style="color:var(--rouge-t)">Supprimer définitivement cette matière (pour toute la famille)</button>` : ''}</div>`;
+  }
+  if (feuille.type === 'chapitre') corps = `<form class="pile" data-form="f-chapitre"><label class="champ"><span>Nom du chapitre</span><input class="entree" name="titre" required autofocus placeholder="ex. Multiplication, Les jours de la semaine"></label>
+      <label class="champ"><span>Ses cartes (facultatif) : une ligne = une carte</span><textarea class="entree" name="exos" rows="5" placeholder="2 × 2&#10;2 × 3&#10;ou une consigne par ligne"></textarea></label>${boutonTable}
+      <div class="erreur" data-erreur hidden></div><button class="btn plein" type="submit">Créer le chapitre</button>
+      <a class="lien center" href="#/p/importer?m=${feuille.m}">Ou importer un PDF ou une liste</a></form>`;
+  if (feuille.type === 'chapitre-edit') {
+    const o = D.objectif(e, feuille.o);
+    corps = `<form class="pile" data-form="f-chapitre-edit"><label class="champ"><span>Nom du chapitre</span><input class="entree" name="titre" value="${esc(o.titre)}" required></label>
+      ${o.officiel ? '<p class="small muted">C\'est un chapitre du programme officiel : vos changements font une copie pour vous, sans perdre les cartes déjà validées.</p>' : ''}
+      <button class="btn plein" type="submit">Enregistrer</button></form>
+      <button class="btn blanc plein" type="button" data-act="suppr-chapitre" data-o="${o.id}" style="color:var(--rouge-t)">${o.officiel ? 'Retirer ce chapitre' : 'Supprimer ce chapitre'}</button>`;
+  }
+  if (feuille.type === 'cartes') corps = `<form class="pile" data-form="f-cartes"><label class="champ"><span>Une ligne = une carte</span><textarea class="entree" name="exos" rows="6" required autofocus placeholder="7 × 8&#10;7 × 9&#10;ou une consigne par ligne"></textarea></label>${boutonTable}
+      <div class="erreur" data-erreur hidden></div><button class="btn plein" type="submit">Ajouter</button></form>`;
+  return `<div class="voile" data-act="fermer-feuille"><div class="feuille" role="dialog" aria-modal="true" aria-label="${titre}" data-stop>
+    <div class="entre"><h2 style="font-size:20px;font-weight:700">${titre}</h2><button class="rond" type="button" data-act="fermer-feuille" aria-label="Fermer">✕</button></div>${corps}</div></div>`;
 }
 function fenetreCarte() {
-  if (!carteOuverte) return '';
   const e = enfantCourant(); const o = D.objectif(e, carteOuverte.o); if (!o) return '';
-  const x = o.exos.find((y) => y.id === carteOuverte.x); const sv = D.suivi(e.id); const d = sv.exos[x.id] || { etat: 'n' };
+  const x = o.exos.find((y) => y.id === carteOuverte.x); if (!x) return '';
+  const sv = D.suivi(e.id); const d = sv.exos[x.id] || { etat: 'n' };
   const st = d.etat === 'non' ? 'c' : d.etat;
   return `<div class="voile" data-act="fermer-carte"><div class="feuille" role="dialog" aria-modal="true" aria-label="${esc(x.t)}" data-stop>
     <div class="entre"><span class="small muted" style="font-weight:600">${esc(o.titre)} · carte ${o.exos.indexOf(x) + 1} sur ${o.exos.length}</span><button class="rond" type="button" data-act="fermer-carte" aria-label="Fermer">✕</button></div>
@@ -661,6 +712,9 @@ function fenetreCarte() {
     ${st !== 'n' ? `<div class="g2" style="gap:10px"><label class="champ"><span>Début d'apprentissage</span><input class="entree" type="date" data-change="carte-date" data-k="debut" value="${esc(d.debut || '')}"></label>
       ${st === 'ok' ? `<label class="champ"><span>Validé le</span><input class="entree" type="date" data-change="carte-date" data-k="fin" value="${esc(d.fin || '')}"></label>` : '<div class="champ"><span class="small muted" style="font-weight:600">Validé le</span><span class="muted" style="padding-top:12px">pas encore</span></div>'}</div>` : ''}
     <label class="champ"><span>Note (facultatif)</span><textarea class="entree" data-change="carte-note" rows="2" placeholder="ex. bloque sur le 7">${esc(d.note || '')}</textarea></label>
+    <details><summary class="small" style="cursor:pointer;font-weight:600;color:var(--bleu-f)">Modifier le texte ou supprimer la carte</summary>
+      <form class="ligne" data-form="f-carte-texte" style="flex-wrap:nowrap;margin-top:10px"><input class="entree" name="t" value="${esc(x.t)}" required><button class="btn blanc petit" type="submit">OK</button></form>
+      <button class="lien" type="button" data-act="suppr-carte" style="color:var(--rouge-t);margin-top:6px">Supprimer cette carte</button></details>
     <button class="btn plein" type="button" data-act="fermer-carte">Terminé</button>
   </div></div>`;
 }
@@ -745,8 +799,8 @@ function reglagesParent() {
         ${pf.epreuve === 'hasard' ? `<span class="small muted" style="font-weight:600">Tirée parmi ces matières (rien de coché = toutes)</span><div class="ligne">${[...new Set(f.enfants.flatMap((e) => e.matieres))].map((m) => `<label class="ligne" style="gap:6px;font-size:14px;padding:6px 10px;border:1px solid var(--bord);border-radius:999px"><input type="checkbox" data-change="epreuve-mat" value="${m}" ${(D.prefs(f).epreuveMatieres || []).includes(m) ? 'checked' : ''}><i class="point" style="background:${M(m).couleur}"></i>${esc(M(m).nom)}</label>`).join('')}</div>` : ''}</section>
       <section class="carte"><div class="entre"><h2>Rendez-vous</h2><input class="entree" type="time" data-change="heure" value="${esc(pf.heure)}" style="width:130px"></div>
         <div class="jours">${jours.map((l, i) => `<button type="button" data-act="pref-jour" data-j="${i + 1}" class="${pf.jours.includes(i + 1) ? 'fait' : ''}" aria-pressed="${pf.jours.includes(i + 1)}">${l}</button>`).join('')}</div></section>
-      <a class="bandeau bleu" href="#/p/programme" style="text-decoration:none;color:inherit"><span><strong>Niveaux scolaires et objectifs</strong><br><span class="small">Objectifs par cycle, pour chaque niveau scolaire</span></span><span>›</span></a>
-      <a class="bandeau bleu" href="#/p/matieres" style="text-decoration:none;color:inherit"><span><strong>Matières</strong><br><span class="small">Toutes les matières, par cycle et par niveau · créer les vôtres</span></span><span>›</span></a>
+      <a class="bandeau bleu" href="#/p/progres" style="text-decoration:none;color:inherit"><span><strong>Programme : matières, chapitres, cartes</strong><br><span class="small">Créer, renommer, supprimer, importer un PDF : tout se fait dans l'onglet Programme</span></span><span>›</span></a>
+      <a class="bandeau" href="#/p/programme" style="text-decoration:none;color:inherit"><span><strong>Programme officiel par niveau</strong><br><span class="small">Consulter les objectifs Eduscol, cycle par cycle</span></span><span>›</span></a>
       <section class="carte"><h2>Espace enfant</h2>
         ${[['enfantEtoiles', 'Étoiles à gagner'], ['enfantLecture', 'Bouton « Écouter la consigne »'], ['enfantChoixLibre', 'L\'enfant peut choisir une autre matière que la mission du jour']].map(([k, l]) => `<div class="entre"><span>${l}</span><button class="interrupteur" type="button" role="switch" aria-checked="${D.prefs(f)[k] !== false}" aria-label="${l}" data-act="pref-bool" data-k="${k}"></button></div>`).join('')}</section>
       <section class="carte"><div class="entre"><h2>Enfants</h2><a class="lien" href="#/p/enfants">Gérer</a></div>${f.enfants.map((e) => `<div class="entre"><span class="ligne">${avatar(e.prenom, 30)}${esc(e.prenom)}</span><span class="muted small">${esc(nomNiveau(e.niveau))}</span></div>`).join('')}
@@ -872,6 +926,20 @@ const ACT = {
   programme(el) { const e = enfantCourant(); D.majEnfant(fam().id, e.id, { programme: el.dataset.v }); rendre(); },
   'import-tout'(el) { importLignes.forEach((l) => { l.ok = el.dataset.v === '1'; }); rendre(); },
   'import-annuler'() { importLignes = null; rendre(); },
+  feuille(el, ev) { ev.preventDefault(); carteOuverte = null; feuille = { type: el.dataset.type, m: el.dataset.m || route().q.get('m') || enfantCourant().matieres[0], o: el.dataset.o }; rendre(); setTimeout(() => $app.querySelector('.feuille [autofocus]')?.focus(), 30); },
+  'fermer-feuille'(el, ev) { if (ev.target.closest('[data-stop]') && el.classList.contains('voile')) return; feuille = null; rendre(); },
+  'remettre-matiere'(el) { const f = fam(); const e = enfantCourant(); D.majEnfant(f.id, e.id, { matieres: e.matieres.concat(el.dataset.m) }); feuille = null; toast(M(el.dataset.m).nom + ' ajoutée'); aller('#/p/progres?m=' + el.dataset.m); },
+  'retirer-matiere'(el) { const f = fam(); const e = enfantCourant(); if (!confirm('Retirer « ' + M(el.dataset.m).nom + ' » de la liste de ' + e.prenom + ' ? Le suivi est gardé : vous pourrez la remettre avec « + Matière ».')) return; D.majEnfant(f.id, e.id, { matieres: e.matieres.filter((x) => x !== el.dataset.m) }); feuille = null; aller('#/p/progres'); },
+  'suppr-chapitre'(el) {
+    const e = enfantCourant(); const o = D.objectif(e, el.dataset.o);
+    if (!confirm(o.officiel ? 'Retirer ce chapitre ? Vous pourrez le remettre (« Chapitres retirés », en bas).' : 'Supprimer ce chapitre et ses cartes ?')) return;
+    D.supprimerChapitre(e, o.id); feuille = null; toast(o.officiel ? 'Chapitre retiré' : 'Chapitre supprimé'); aller('#/p/progres?m=' + o.matiere);
+  },
+  'suppr-carte'() {
+    if (!confirm('Supprimer cette carte ?')) return;
+    const e = enfantCourant(); const o = D.supprimerCarte(e, carteOuverte.o, carteOuverte.x); carteOuverte = null; toast('Carte supprimée');
+    aller('#/p/progres?' + new URLSearchParams({ m: D.objectif(e, o).matiere, o }).toString());
+  },
   'retirer-spect'(el) { D.retirerSpectateur(fam().id, el.dataset.c); rendre(); }
 };
 
@@ -982,21 +1050,58 @@ const FORMS = {
   },
   'import-texte'(fd) { const l = nettoyer(String(fd.get('texte') || '').split('\n')); if (!l.length) throw new Error('Aucune ligne utilisable (8 caractères minimum).'); importLignes = l.map((t) => ({ t, ok: true })); rendre(); },
   'import-valider'(fd, form) {
-    const f = fam(); const e = f.enfants.find((x) => x.id === form.dataset.e); const m = fd.get('matiere');
+    const f = fam(); const e = f.enfants.find((x) => x.id === form.dataset.e);
     const garder = fd.getAll('ok').map(Number).map((i) => String(fd.get('t' + i) || '').trim()).filter(Boolean);
     if (!garder.length) throw new Error('Cochez au moins une ligne.');
-    if (!e.matieres.includes(m)) D.majEnfant(f.id, e.id, { matieres: e.matieres.concat(m) });
-    for (const t of garder) D.ajouterObjectifPerso(e, { matiere: m, titre: t, theme: 'Importé', exos: ['Vérifiez ensemble : ' + t] });
-    importLignes = null; majSession({ eid: e.id }); toast(garder.length + ' objectif' + (garder.length > 1 ? 's ajoutés' : ' ajouté'));
-    aller('#/p/progres?m=' + m);
+    let m = fd.get('matiere');
+    if (!m || m === '__nouvelle') {
+      const nom = String(fd.get('nouvelle') || '').trim(); if (!nom) throw new Error('Choisissez une matière ou donnez le nom de la nouvelle.');
+      m = D.ajouterMatierePerso(f.id, { nom, couleur: COULEURS[(f.matieresPerso || []).length % COULEURS.length] });
+    }
+    const ee = () => D.famille(f.id).enfants.find((x) => x.id === e.id);
+    if (!ee().matieres.includes(m)) D.majEnfant(f.id, e.id, { matieres: ee().matieres.concat(m) });
+    const mode = fd.get('mode'); let o = '';
+    if (mode === 'un') { const t = String(fd.get('titre') || '').trim(); if (!t) throw new Error('Donnez un nom au nouveau chapitre.'); o = D.ajouterChapitre(ee(), { matiere: m, titre: t, cartes: garder }); }
+    else if (mode === 'existant') { o = D.ajouterCartes(ee(), fd.get('chapitre'), garder); }
+    else { for (const t of garder) { const id = D.ajouterChapitre(ee(), { matiere: m, titre: t, theme: 'Importé', cartes: [] }); o = o || id; } }
+    importLignes = null; majSession({ eid: e.id }); toast(garder.length + ' ligne' + (garder.length > 1 ? 's ajoutées' : ' ajoutée'));
+    aller('#/p/progres?' + new URLSearchParams({ m, o }).toString());
   },
   exo(fd, form) { D.ajouterExercice(enfantCourant().id, form.dataset.o, String(fd.get('t') || '').trim()); toast('Exercice ajouté'); rendre(); },
   enfant(fd) { const f = fam(); const r = D.reglages(); if (r.enfantsMax && f.enfants.length >= r.enfantsMax) throw new Error('Nombre maximum d\'enfants atteint.'); D.ajouterEnfant(f.id, fd.get('prenom'), fd.get('niveau')); toast('Enfant ajouté'); rendre(); },
+  'f-matiere'(fd) {
+    const nom = String(fd.get('nom') || '').trim(); if (!nom) throw new Error('Donnez un nom à la matière.');
+    const f = fam(); const id = D.ajouterMatierePerso(f.id, { nom, couleur: fd.get('couleur') });
+    const pour = fd.getAll('pour'); const cibles = pour.length ? pour : [enfantCourant().id];
+    for (const e of f.enfants) if (cibles.includes(e.id)) D.majEnfant(f.id, e.id, { matieres: e.matieres.concat(id) });
+    feuille = null; toast('Matière « ' + nom + ' » créée'); aller('#/p/progres?m=' + id);
+  },
+  'f-matiere-edit'(fd) { D.renommerMatiere(fam().id, feuille.m, { nom: String(fd.get('nom')).trim(), couleur: fd.get('couleur') }); feuille = null; toast('Matière modifiée'); rendre(); },
+  'f-chapitre'(fd) {
+    const titre = String(fd.get('titre') || '').trim(); if (!titre) throw new Error('Donnez un nom au chapitre.');
+    const cartes = String(fd.get('exos') || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const m = feuille.m; const o = D.ajouterChapitre(enfantCourant(), { matiere: m, titre, cartes }); feuille = null;
+    toast('Chapitre créé'); aller('#/p/progres?' + new URLSearchParams({ m, o }).toString());
+  },
+  'f-chapitre-edit'(fd) {
+    const e = enfantCourant(); const o = D.renommerChapitre(e, feuille.o, String(fd.get('titre')).trim()); const m = D.objectif(e, o).matiere; feuille = null;
+    toast('Chapitre renommé'); aller('#/p/progres?' + new URLSearchParams({ m, o }).toString());
+  },
+  'f-cartes'(fd) {
+    const cartes = String(fd.get('exos') || '').split('\n').map((x) => x.trim()).filter(Boolean); if (!cartes.length) throw new Error('Écrivez au moins une carte.');
+    const e = enfantCourant(); const o = D.ajouterCartes(e, feuille.o, cartes); const m = D.objectif(e, o).matiere; feuille = null;
+    toast(cartes.length + ' carte' + (cartes.length > 1 ? 's ajoutées' : ' ajoutée')); aller('#/p/progres?' + new URLSearchParams({ m, o }).toString());
+  },
+  'f-carte-texte'(fd) {
+    const t = String(fd.get('t') || '').trim(); if (!t) throw new Error('Le texte est vide.');
+    const e = enfantCourant(); const r = D.modifierCarte(e, carteOuverte.o, carteOuverte.x, t); carteOuverte = { o: r.oid, x: r.exId };
+    toast('Carte modifiée'); aller('#/p/progres?' + new URLSearchParams({ m: D.objectif(e, r.oid).matiere, o: r.oid }).toString());
+  },
   pin(fd) { const p = fd.get('pin'); if (!/^[0-9]{4}$/.test(p)) throw new Error('4 chiffres.'); D.majFamille(fam().id, { pin: p }); toast('Code parent changé'); rendre(); },
   spect(fd) { D.ajouterSpectateur(fam().id, fd.get('nom')); toast('Lien créé'); rendre(); }
 };
 
-document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && carteOuverte) { carteOuverte = null; rendre(); } });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && (carteOuverte || feuille)) { carteOuverte = null; feuille = null; rendre(); } });
 document.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-act]'); if (!el || !ACT[el.dataset.act]) return;
   ACT[el.dataset.act](el, ev);
@@ -1014,6 +1119,7 @@ document.addEventListener('change', (ev) => {
   if (carteOuverte && ev.target.dataset.change === 'carte-date') { D.majCarte(enfantCourant().id, carteOuverte.x, { [ev.target.dataset.k]: ev.target.value }); toast('Date enregistrée'); }
   if (carteOuverte && ev.target.dataset.change === 'carte-note') { D.majCarte(enfantCourant().id, carteOuverte.x, { note: ev.target.value }); toast('Note enregistrée'); }
   if (importLignes && ev.target.name === 'ok') { importLignes[Number(ev.target.value)].ok = ev.target.checked; ev.target.closest('label').style.background = ev.target.checked ? 'var(--fond)' : 'transparent'; }
+  if (ev.target.dataset.change === 'nom-fichier') { const n = ev.target.files[0]?.name; const sp = ev.target.parentNode.querySelector('[data-nom]'); if (sp && n) sp.textContent = '📄 ' + n; }
   if (ev.target.dataset.change === 'heure') { const f = fam(); D.majFamille(f.id, { preferences: { ...f.preferences, heure: ev.target.value } }); toast('Rendez-vous enregistré'); }
 });
 document.addEventListener('input', (ev) => {
@@ -1025,7 +1131,7 @@ document.addEventListener('input', (ev) => {
   ev.target.classList.toggle('ok', ok === true); ev.target.classList.toggle('ko', ok === false);
   if (aide) { aide.textContent = txt; aide.className = 'aide ' + (ok === true ? 'ok' : ok === false ? 'ko' : ''); }
 });
-window.addEventListener('hashchange', () => { carteOuverte = null; rendre(); });
+window.addEventListener('hashchange', () => { carteOuverte = null; feuille = null; rendre(); });
 window.addEventListener('storage', () => { D.recharger(); rendre(); });
 
 // lien d'invitation au format ?parrain=karim (sans #)
