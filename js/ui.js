@@ -50,3 +50,34 @@ export const initiale = (s) => (s || '?').trim().charAt(0).toUpperCase();
 const TEINTES = ['#2F5BEA', '#8B5CF6', '#16A34A', '#F59E0B', '#EC4899', '#0EA5E9'];
 export const teinte = (s) => TEINTES[[...(s || '')].reduce((a, c) => a + c.charCodeAt(0), 0) % TEINTES.length];
 export const avatar = (nom, size = 40) => `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px;background:${teinte(nom)}">${esc(initiale(nom))}</span>`;
+
+// ---------- lecture d'un PDF ou d'une liste (import d'objectifs) ----------
+let pdfjs = null;
+function chargerPdfJs() {
+  if (pdfjs) return Promise.resolve(pdfjs);
+  return new Promise((ok, ko) => {
+    const sc = document.createElement('script');
+    sc.src = new URL('../vendor/pdfjs/pdf.min.js', import.meta.url).href;
+    sc.onload = () => { pdfjs = window.pdfjsLib; pdfjs.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdfjs/pdf.worker.min.js', import.meta.url).href; ok(pdfjs); };
+    sc.onerror = () => ko(new Error('Impossible de charger le lecteur de PDF. Vérifiez la connexion.'));
+    document.head.appendChild(sc);
+  });
+}
+export async function lignesDuPdf(fichier) {
+  const lib = await chargerPdfJs();
+  const doc = await lib.getDocument({ data: await fichier.arrayBuffer() }).promise;
+  const lignes = [];
+  for (let p = 1; p <= Math.min(doc.numPages, 40); p++) {
+    const page = await doc.getPage(p); const c = await page.getTextContent();
+    const parY = new Map();
+    for (const it of c.items) { if (!it.str || !it.str.trim()) continue; const y = Math.round(it.transform[5] / 3); if (!parY.has(y)) parY.set(y, []); parY.get(y).push(it); }
+    [...parY.entries()].sort((a, b) => b[0] - a[0]).forEach(([, its]) => lignes.push(its.sort((a, b) => a.transform[4] - b.transform[4]).map((i) => i.str).join(' ')));
+  }
+  return lignes;
+}
+export function nettoyer(lignes) {
+  const vu = new Set();
+  return lignes.map((l) => l.replace(/\s+/g, ' ').replace(/^[\s•·\-–—*▪●○◦]+/, '').replace(/^\d{1,2}[.)]\s+/, '').trim())
+    .filter((l) => l.length >= 8 && l.length <= 220 && !/^(page\s*)?\d+(\s*\/\s*\d+)?$/i.test(l) && /[a-zà-ÿ]/i.test(l))
+    .filter((l) => { const k = l.toLowerCase(); if (vu.has(k)) return false; vu.add(k); return true; });
+}

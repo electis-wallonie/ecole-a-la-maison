@@ -46,6 +46,8 @@ Application de suivi pédagogique pour les familles, calée sur les programmes o
 - **Inscription** : le parent seulement (identité, WhatsApp, Gmail réservé à l'app, identifiant, mot de passe, code de parrainage).
 - **Première installation**, juste après l'activation de la clé : code parent à 4 chiffres, enfants avec leur niveau, puis le programme de chaque enfant.
 - **Programme** : le programme officiel est livré dans l'app (`js/programme.js`). Pour chaque enfant, le parent choisit « Programme officiel » ou « Mes objectifs seulement », coche les matières, masque ou ajoute des objectifs, ajoute des exercices à ses objectifs.
+- **Programmes modulables (tour → Programmes)** : le créateur et son équipe remplissent le programme proposé à toutes les familles, sans développeur. Par niveau et par matière : ajouter, modifier, supprimer un objectif et ses exercices (la colonne « Exemples de réussite »), ou importer un PDF Eduscol ou une liste. Dans « Matières » : créer une matière, choisir sa couleur et les cycles où elle apparaît, la renommer ou la supprimer.
+- **Matières des familles** : dans la fiche d'un enfant, le parent peut créer sa propre matière (Arabe, Anglais, Piano…), valable pour tous ses enfants, et y mettre ses objectifs. Il peut modifier ses objectifs (titre, matière, exercices).
 - **Import d'un document** : un PDF avec du texte (lu dans le navigateur avec pdf.js, `vendor/pdfjs`) ou une liste collée. L'app propose une ligne par objectif ; le parent relit, corrige, coche, choisit la matière. Les PDF scannés (photos) ne sont pas lus.
 
 ## Ce qui change à la mise en service
@@ -58,7 +60,7 @@ Application de suivi pédagogique pour les familles, calée sur les programmes o
 
 ```
 index.html          app des familles (landing → enfant → parent → spectateur)
-tour/index.html     tour de contrôle
+tour/index.html     tour de contrôle (familles, clés, parrainage, programmes, matières, réglages)
 css/app.css         styles (palette « Cahier », police Lexend)
 js/store.js         données et règles (clés, parrainage, suivi)
 js/programme.js     cycles, niveaux, matières, objectifs, exercices

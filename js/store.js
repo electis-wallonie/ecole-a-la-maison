@@ -1,9 +1,9 @@
 // Couche de données de la DÉMO : tout est gardé dans le navigateur (localStorage).
 // En production, ces mêmes fonctions parleront au serveur (tour) et au Google Drive de chaque famille.
 // Seul ce fichier lit et écrit les données.
-import { OBJECTIFS, matieresDuNiveau } from './programme.js?v=4';
+import { OBJECTIFS, MATIERES, cycleDe } from './programme.js?v=5';
 
-const CLE = 'eam-demo-v2';
+const CLE = 'eam-demo-v3';
 const CLE_SESSION = 'eam-session-v1';
 const CLE_TOUR = 'eam-tour-v1';
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -35,7 +35,7 @@ let etat = null;
 function lire() {
   if (etat) return etat;
   try { etat = JSON.parse(localStorage.getItem(CLE) || 'null'); } catch { etat = null; }
-  if (!etat || etat.v !== 2) { etat = graine(); ecrire(); }
+  if (!etat || etat.v !== 3) { etat = graine(); ecrire(); }
   return etat;
 }
 function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch {} }
@@ -51,15 +51,21 @@ export function majReglages(r) { Object.assign(lire().reglages, r); ecrire(); }
 // ---------- graine de démo ----------
 function code(prefixe) { let s = prefixe; for (let b = 0; b < 3; b++) { s += '-'; for (let i = 0; i < 4; i++) s += ALPHA[Math.floor(Math.random() * ALPHA.length)]; } return s; }
 function graine() {
+  // Le catalogue (matières + objectifs) part du contenu livré, puis se modifie dans la tour.
+  const catalogue = {
+    matieres: Object.fromEntries(Object.entries(MATIERES).map(([id, m]) => [id, { ...m, cycles: [...m.cycles], officiel: true }])),
+    objectifs: OBJECTIFS.map((o) => ({ ...o, exos: o.exos.map((x) => ({ ...x })) }))
+  };
   const a = anneeScolaire();
   const t = jour();
   const r = { nomApp: 'École à la maison', prix: '29 €', prixDetail: 'par an, pour toute la famille', whatsapp: '33600000000',
     seuil: 2, recompenseMois: 12, maxParPeriode: 1, decoupage: 'scolaire', validationManuelle: true, affiliationActive: true,
     prefixe: 'EAM', dureeDefaut: 'scolaire', grace: 0, enfantsMax: 0 };
   const fam = (id, prenom, nom, parrain, enfants, cree) => ({ id, prenom, nom, tel: '06 12 34 56 7' + id.length, gmail: 'famille.' + nom.toLowerCase() + '.ecole@gmail.com',
-    mdp: 'demo', pin: '1234', parrain, creeLe: cree, premiereActivation: null, drive: true, installe: true, enfants, spectateurs: [],
+    mdp: 'demo', pin: '1234', parrain, creeLe: cree, premiereActivation: null, drive: true, installe: true, enfants, spectateurs: [], matieresPerso: [],
     preferences: { epreuve: 'hasard', heure: '18:00', jours: [1, 2, 3, 4, 5] } });
-  const enf = (id, prenom, niveau) => ({ id, prenom, niveau, programme: 'officiel', matieres: matieresDuNiveau(niveau) });
+  const parNiveau = (n) => Object.keys(catalogue.matieres).filter((id) => catalogue.matieres[id].cycles.includes(cycleDe(n).id));
+  const enf = (id, prenom, niveau) => ({ id, prenom, niveau, programme: 'officiel', matieres: parNiveau(niveau) });
   const familles = [
     fam('karim', 'Karim', 'Benali', '', [enf('adam', 'Adam', 'PS'), enf('lina', 'Lina', 'CP')], ajouterJours(t, -120)),
     fam('sarah', 'Sarah', 'Haddad', 'karim', [enf('yanis', 'Yanis', 'GS')], ajouterJours(t, -90)),
@@ -98,9 +104,44 @@ function graine() {
     { le: ajouterJours(t, -5), objectif: 'p-ps-1', ok: 1, non: 0 },
     { le: ajouterJours(t, -7), objectif: 'l-ps-1', ok: 3, non: 0 }
   ];
-  return { v: 2, reglages: r, familles, cles, reclamations: [], suivis };
+  return { v: 3, reglages: r, catalogue, familles, cles, reclamations: [], suivis };
 }
 function suiviVide() { return { axe: '', remarques: '', exos: {}, aVerifier: [], sessions: [], etoiles: 0, masques: [], perso: [], choix: null }; }
+
+// ---------- catalogue : matières et objectifs (modifiables dans la tour) ----------
+const cat = () => lire().catalogue;
+const idDe = (txt) => (txt || 'x').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'x';
+export const matieresCatalogue = () => cat().matieres;
+export function matiere(id, f) {
+  const m = cat().matieres[id]; if (m) return m;
+  const p = f && (f.matieresPerso || []).find((x) => x.id === id);
+  if (p) return { nom: p.nom, long: p.nom, couleur: p.couleur, cycles: [], perso: true };
+  return { nom: id, long: id, couleur: '#8A94AD', cycles: [] };
+}
+export function matieresDuNiveau(niveau) { const c = cycleDe(niveau).id; return Object.keys(cat().matieres).filter((id) => cat().matieres[id].cycles.includes(c)); }
+export function matieresPossibles(enfant, f) { return matieresDuNiveau(enfant.niveau).concat((f?.matieresPerso || []).map((m) => m.id)); }
+export function ajouterMatiere({ nom, couleur, cycles }) {
+  let id = idDe(nom); while (cat().matieres[id]) id += '-2';
+  cat().matieres[id] = { nom, long: nom, couleur: couleur || '#2F5BEA', cycles: cycles || [], officiel: false }; ecrire(); return id;
+}
+export function majMatiere(id, ch) { Object.assign(cat().matieres[id], ch); if (ch.nom) cat().matieres[id].long = ch.nom; ecrire(); }
+export function supprimerMatiere(id) {
+  delete cat().matieres[id]; cat().objectifs = cat().objectifs.filter((o) => o.matiere !== id);
+  for (const f of lire().familles) for (const e of f.enfants) e.matieres = e.matieres.filter((m) => m !== id);
+  ecrire();
+}
+export const objectifsCatalogue = () => cat().objectifs;
+const exosDe = (id, lignes, anciens = []) => lignes.map((t, i) => (anciens[i] && anciens[i].t === t ? anciens[i] : { id: id + '-e' + (i + 1) + '-' + Math.random().toString(36).slice(2, 5), t }));
+export function ajouterObjectifCatalogue({ matiere: m, niveau, theme, titre, exos }) {
+  const id = 'c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  cat().objectifs.push({ id, matiere: m, niveau, theme: theme || 'Général', titre, officiel: true, exos: exosDe(id, exos) }); ecrire(); return id;
+}
+export function majObjectifCatalogue(id, { matiere: m, niveau, theme, titre, exos }) {
+  const o = cat().objectifs.find((x) => x.id === id); if (!o) return;
+  Object.assign(o, { matiere: m || o.matiere, niveau: niveau || o.niveau, theme: theme || o.theme, titre: titre || o.titre });
+  if (exos) o.exos = exosDe(id, exos, o.exos); ecrire();
+}
+export function supprimerObjectifCatalogue(id) { cat().objectifs = cat().objectifs.filter((o) => o.id !== id); ecrire(); }
 
 // ---------- familles ----------
 export const familles = () => lire().familles;
@@ -112,12 +153,22 @@ export function inscrire(d) {
   const parrain = d.parrain && famille(d.parrain) && d.parrain !== d.id && s.reglages.affiliationActive ? d.parrain : '';
   // Inscription : le parent seulement. Le code parent et les enfants se règlent à la première installation.
   const f = { id: d.id, prenom: d.prenom, nom: d.nom, tel: d.tel, gmail: d.gmail, mdp: d.mdp, pin: '', parrain, creeLe: jour(),
-    premiereActivation: null, drive: false, installe: false, enfants: [], spectateurs: [], preferences: { epreuve: 'hasard', heure: '18:00', jours: [1, 2, 3, 4, 5] } };
+    premiereActivation: null, drive: false, installe: false, enfants: [], spectateurs: [], matieresPerso: [], preferences: { epreuve: 'hasard', heure: '18:00', jours: [1, 2, 3, 4, 5] } };
   s.familles.push(f); ecrire();
   return f;
 }
 export function connecter(id, mdp) { const f = famille((id || '').trim().toLowerCase()); return f && f.mdp === mdp ? f : null; }
 export function majFamille(id, champs) { const f = famille(id); if (f) { Object.assign(f, champs); ecrire(); } return f; }
+export function ajouterMatierePerso(fid, { nom, couleur }) {
+  const f = famille(fid); f.matieresPerso = f.matieresPerso || [];
+  const id = 'mp-' + idDe(nom) + '-' + Math.random().toString(36).slice(2, 5);
+  f.matieresPerso.push({ id, nom, couleur: couleur || '#0EA5E9' }); ecrire(); return id;
+}
+export function supprimerMatierePerso(fid, id) {
+  const f = famille(fid); f.matieresPerso = (f.matieresPerso || []).filter((m) => m.id !== id);
+  for (const e of f.enfants) { e.matieres = e.matieres.filter((m) => m !== id); const sv = suivi(e.id); sv.perso = sv.perso.filter((o) => o.matiere !== id); }
+  ecrire();
+}
 export function ajouterEnfant(fid, prenom, niveau, programme = 'officiel') {
   const f = famille(fid); const e = { id: 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), prenom, niveau, programme, matieres: matieresDuNiveau(niveau) };
   f.enfants.push(e); lire().suivis[e.id] = suiviVide(); ecrire(); return e;
@@ -221,10 +272,10 @@ export const reclamations = () => lire().reclamations;
 export const suivi = (eid) => { const s = lire(); if (!s.suivis[eid]) { s.suivis[eid] = suiviVide(); ecrire(); } return s.suivis[eid]; };
 export function objectifsDe(enfant) {
   const sv = suivi(enfant.id);
-  const base = enfant.programme === 'perso' ? [] : OBJECTIFS;
+  const base = enfant.programme === 'perso' ? [] : cat().objectifs;
   return base.concat(sv.perso).filter((o) => o.niveau === enfant.niveau && enfant.matieres.includes(o.matiere));
 }
-export function objectif(enfant, oid) { return OBJECTIFS.concat(suivi(enfant.id).perso).find((o) => o.id === oid) || null; }
+export function objectif(enfant, oid) { return cat().objectifs.concat(suivi(enfant.id).perso).find((o) => o.id === oid) || null; }
 export function statut(enfant, o) {
   const sv = suivi(enfant.id);
   if (sv.masques.includes(o.id)) return 'masque';
@@ -265,6 +316,10 @@ export function ajouterObjectifPerso(enfant, { matiere, titre, theme, exos }) {
   const id = 'perso-' + Date.now().toString(36);
   suivi(enfant.id).perso.push({ id, matiere, niveau: enfant.niveau, theme: theme || 'Ajouté par vous', titre, officiel: false, exos: exos.map((t, i) => ({ id: id + '-e' + (i + 1), t })) });
   ecrire(); return id;
+}
+export function majObjectifPerso(eid, oid, { titre, exos, matiere: m }) {
+  const o = suivi(eid).perso.find((x) => x.id === oid); if (!o) return;
+  if (titre) o.titre = titre; if (m) o.matiere = m; if (exos && exos.length) o.exos = exosDe(oid, exos, o.exos); ecrire();
 }
 export function ajouterExercice(eid, oid, t) {
   const o = suivi(eid).perso.find((x) => x.id === oid); if (!o || !t) return;

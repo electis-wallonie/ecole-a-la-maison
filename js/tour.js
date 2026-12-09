@@ -1,11 +1,12 @@
 // Tour de contrôle (Ultra-Admin) : familles, clés, parrainage, réglages. Pour le créateur seul.
 // Démo : même navigateur que l'app famille, donc mêmes données (localStorage).
-import * as D from './store.js?v=4';
-import { nomNiveau } from './programme.js?v=4';
-import { esc, logo, ic, toast, copier } from './ui.js?v=4';
+import * as D from './store.js?v=5';
+import { nomNiveau, CYCLES, cycleDe } from './programme.js?v=5';
+import { esc, logo, ic, toast, copier, lignesDuPdf, nettoyer } from './ui.js?v=5';
 
 const $app = document.getElementById('app');
 let derniersCodes = [];
+let importLignes = null;
 
 function route() { const [c, qs] = location.hash.replace(/^#\/?/, '').split('?'); return { p: c.split('/').filter(Boolean), q: new URLSearchParams(qs || '') }; }
 const aller = (h) => { if (location.hash === h) rendre(); else location.hash = h; };
@@ -20,6 +21,10 @@ function rendre() {
     case 'cles': html = pageCles(q); break;
     case 'parrainage': html = pageParrainage(); break;
     case 'reglages': html = pageReglages(); break;
+    case 'programmes': html = pageProgrammes(q); break;
+    case 'objectif': html = pageObjectif(p[1], q); actif = 'programmes'; break;
+    case 'importer': html = pageImport(q); actif = 'programmes'; break;
+    case 'matieres': html = pageMatieres(); actif = 'programmes'; break;
     default: html = tableau(); actif = 'tableau';
   }
   $app.innerHTML = barre() + coque(actif, html);
@@ -34,7 +39,7 @@ function connexion() {
 
 function coque(actif, contenu) {
   const nb = D.reclamations().filter((x) => x.etat === 'demandee').length;
-  const items = [['tableau', 'Tableau de bord', 'Accueil', '#/', 'tableau'], ['familles', 'Familles', 'Familles', '#/familles', 'familles'], ['cles', 'Clés', 'Clés', '#/cles', 'cle'], ['parrainage', 'Parrainage', 'Parrains', '#/parrainage', 'coeur', nb], ['reglages', 'Réglages', 'Réglages', '#/reglages', 'reglages']];
+  const items = [['tableau', 'Tableau de bord', 'Accueil', '#/', 'tableau'], ['familles', 'Familles', 'Familles', '#/familles', 'familles'], ['cles', 'Clés', 'Clés', '#/cles', 'cle'], ['parrainage', 'Parrainage', 'Parrains', '#/parrainage', 'coeur', nb], ['programmes', 'Programmes', 'Contenus', '#/programmes', 'progres'], ['reglages', 'Réglages', 'Réglages', '#/reglages', 'reglages']];
   return `<div class="shell"><nav class="side sombre" aria-label="Navigation"><div class="marque">${logo(34)}<span>Tour de contrôle<small>${esc(D.reglages().nomApp)}</small></span></div>
     ${items.map(([id, l, , h, i, n]) => `<a class="nav" href="${h}" ${id === actif ? 'aria-current="page"' : ''}>${ic(i)}<span>${l}</span>${n ? `<span class="pastille">${n}</span>` : ''}</a>`).join('')}
     <div class="side-bas"><button class="nav" type="button" data-act="fermer">${ic('sortir')} Fermer la tour</button><div class="small" style="padding:12px;border-radius:10px;background:rgba(255,255,255,.06);color:#C8D1E5">Vous seul avez accès à cet espace.</div></div></nav>
@@ -199,6 +204,71 @@ function pageReglages() {
     </form>`;
 }
 
+// ---------- programmes (pour toutes les familles) ----------
+const tousNiveaux = (sel) => CYCLES.map((c) => `<optgroup label="${c.nom}">${c.niveaux.map(([n, l]) => `<option value="${n}" ${n === sel ? 'selected' : ''}>${l}</option>`).join('')}</optgroup>`).join('');
+function choixMatiere(niveau, m) {
+  const mats = D.matieresDuNiveau(niveau);
+  return mats.includes(m) ? m : mats[0];
+}
+function pageProgrammes(q) {
+  const n = q.get('n') || 'PS'; const mats = D.matieresDuNiveau(n); const m = choixMatiere(n, q.get('m'));
+  const os = D.objectifsCatalogue().filter((o) => o.niveau === n && o.matiere === m);
+  const themes = [...new Set(os.map((o) => o.theme))];
+  const M = D.matieresCatalogue();
+  return `<header class="entre"><div><span class="muted">Le programme proposé à toutes les familles</span><h1>Programmes</h1></div><a class="btn blanc petit" href="#/matieres">Matières</a></header>
+    <div class="ligne"><select class="entree" data-change="niveau" style="max-width:240px">${tousNiveaux(n)}</select>
+      ${mats.map((x) => `<a class="choix" href="#/programmes?n=${n}&m=${x}" aria-pressed="${x === m}"><i class="point" style="background:${M[x].couleur}"></i>${esc(M[x].nom)}</a>`).join('') || '<span class="muted">Aucune matière pour ce cycle. Ajoutez-en dans « Matières ».</span>'}</div>
+    ${m ? `<div class="ligne"><a class="btn petit" href="#/objectif/nouveau?n=${n}&m=${m}">${ic('plus', 18)} Ajouter un objectif</a><a class="btn blanc petit" href="#/importer?n=${n}&m=${m}">Importer un PDF ou une liste</a><span class="small muted">${os.length} objectif${os.length > 1 ? 's' : ''} en ${esc(M[m].nom)}, ${esc(nomNiveau(n))}</span></div>
+    <section class="carte" style="gap:4px">${themes.length ? themes.map((t) => `<div class="theme">${esc(t)}</div>${os.filter((o) => o.theme === t).map((o) => `<div class="entre" style="padding:10px 12px;border-radius:12px;background:var(--fond)"><span><strong>${esc(o.titre)}</strong><br><span class="small muted">${o.exos.length} exercice${o.exos.length > 1 ? 's' : ''}</span></span><span class="ligne" style="flex-wrap:nowrap"><a class="lien" href="#/objectif/${o.id}">Modifier</a><button class="lien" type="button" data-act="suppr-obj" data-id="${o.id}" style="color:var(--rouge-t)">Supprimer</button></span></div>`).join('')}`).join('') : '<p class="muted">Pas encore d\'objectif ici. Ajoutez-en un ou importez un PDF Eduscol.</p>'}</section>` : ''}`;
+}
+function pageObjectif(id, q) {
+  const o = id === 'nouveau' ? null : D.objectifsCatalogue().find((x) => x.id === id);
+  const n = o ? o.niveau : (q.get('n') || 'PS'); const m = o ? o.matiere : choixMatiere(n, q.get('m'));
+  const M = D.matieresCatalogue();
+  const themes = [...new Set(D.objectifsCatalogue().filter((x) => x.matiere === m).map((x) => x.theme))];
+  return `<a class="retour" href="#/programmes?n=${n}&m=${m}">${ic('retour', 18)} Programmes</a><h1>${o ? 'Modifier l\'objectif' : 'Nouvel objectif'}</h1>
+    <form class="carte" data-form="objectif" data-id="${o ? o.id : ''}" style="max-width:760px">
+      <div class="g2" style="gap:10px"><label class="champ"><span>Niveau</span><select class="entree" name="niveau">${tousNiveaux(n)}</select></label>
+        <label class="champ"><span>Matière</span><select class="entree" name="matiere">${Object.keys(M).map((x) => `<option value="${x}" ${x === m ? 'selected' : ''}>${esc(M[x].long)}</option>`).join('')}</select></label></div>
+      <label class="champ"><span>Thème (pour regrouper)</span><input class="entree" name="theme" list="themes" value="${esc(o ? o.theme : '')}" placeholder="ex. Enrichir son vocabulaire"><datalist id="themes">${themes.map((t) => `<option value="${esc(t)}">`).join('')}</datalist></label>
+      <label class="champ"><span>Objectif</span><input class="entree" name="titre" value="${esc(o ? o.titre : '')}" required></label>
+      <label class="champ"><span>Exercices, un par ligne (la colonne « Exemples de réussite »)</span><textarea class="entree" name="exos" rows="6" required>${esc(o ? o.exos.map((x) => x.t).join('\n') : '')}</textarea></label>
+      <div class="erreur" data-erreur hidden></div>
+      <button class="btn" type="submit">${o ? 'Enregistrer' : 'Ajouter'}</button></form>`;
+}
+function pageImport(q) {
+  const n = q.get('n') || 'PS'; const m = choixMatiere(n, q.get('m')); const M = D.matieresCatalogue();
+  const tete = `<a class="retour" href="#/programmes?n=${n}&m=${m}">${ic('retour', 18)} Programmes</a><h1>Importer un PDF ou une liste</h1>
+    <p class="muted">Pour toutes les familles. Un PDF Eduscol avec du texte, ou une liste collée. Chaque ligne gardée devient un objectif ; ajoutez ensuite ses exercices dans « Modifier ».</p>`;
+  if (importLignes) return tete + `<form class="carte" data-form="import-valider" style="max-width:900px">
+      <div class="entre"><h2>${importLignes.length} lignes trouvées</h2><span class="ligne"><button class="lien" type="button" data-act="import-tout" data-v="1">Tout cocher</button><button class="lien" type="button" data-act="import-tout" data-v="0">Tout décocher</button></span></div>
+      <div class="g2" style="gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))"><label class="champ"><span>Niveau</span><select class="entree" name="niveau">${tousNiveaux(n)}</select></label>
+        <label class="champ"><span>Matière</span><select class="entree" name="matiere">${Object.keys(M).map((x) => `<option value="${x}" ${x === m ? 'selected' : ''}>${esc(M[x].long)}</option>`).join('')}</select></label>
+        <label class="champ"><span>Thème</span><input class="entree" name="theme" placeholder="ex. Articuler distinctement"></label></div>
+      <div class="pile" style="gap:6px">${importLignes.map((l, i) => `<label class="ligne" style="flex-wrap:nowrap;align-items:flex-start;padding:6px 8px;border-radius:10px;background:${l.ok ? 'var(--fond)' : 'transparent'}"><input type="checkbox" name="ok" value="${i}" ${l.ok ? 'checked' : ''} style="width:20px;height:20px;margin-top:10px"><textarea class="entree" name="t${i}" rows="2" style="min-height:0;font-size:14px">${esc(l.t)}</textarea></label>`).join('')}</div>
+      <div class="erreur" data-erreur hidden></div>
+      <div class="ligne"><button class="btn" type="submit">Ajouter les lignes cochées</button><button class="btn blanc" type="button" data-act="import-annuler">Recommencer</button></div></form>`;
+  return tete + `<div class="g2" style="max-width:900px">
+    <form class="carte" data-form="import-pdf"><h2>Un PDF</h2><p class="small muted">Par exemple une annexe du programme sur Eduscol.</p><input class="entree" type="file" name="pdf" accept="application/pdf" required style="padding:10px;height:auto"><div class="erreur" data-erreur hidden></div><button class="btn" type="submit">Lire le PDF</button></form>
+    <form class="carte" data-form="import-texte"><h2>Une liste collée</h2><p class="small muted">Un objectif par ligne.</p><textarea class="entree" name="texte" rows="6" required></textarea><div class="erreur" data-erreur hidden></div><button class="btn" type="submit">Lire la liste</button></form></div>`;
+}
+function pageMatieres() {
+  const M = D.matieresCatalogue();
+  const cyc = (id, sel) => CYCLES.map((c) => `<label class="ligne" style="gap:4px;font-size:13px"><input type="checkbox" name="cycles" value="${c.id}" ${sel.includes(c.id) ? 'checked' : ''}>${c.nom.replace('Cycle ', 'C')}</label>`).join('');
+  return `<a class="retour" href="#/programmes">${ic('retour', 18)} Programmes</a><h1>Matières</h1>
+    <p class="muted">Les matières proposées aux familles, et les cycles où elles apparaissent. Les familles peuvent aussi créer leurs propres matières chez elles.</p>
+    <div class="pile">${Object.entries(M).map(([id, m]) => `<form class="carte" data-form="matiere" data-id="${id}" style="padding:14px 16px"><div class="ligne" style="flex-wrap:wrap;gap:12px">
+      <input type="color" name="couleur" value="${esc(m.couleur)}" aria-label="Couleur" style="width:42px;height:42px;border:1px solid var(--bord-f);border-radius:10px;padding:3px;background:#fff">
+      <input class="entree" name="nom" value="${esc(m.long)}" style="flex:1;min-width:200px">
+      <span class="ligne" style="gap:10px">${cyc(id, m.cycles)}</span>
+      <span class="small muted">${D.objectifsCatalogue().filter((o) => o.matiere === id).length} objectifs</span>
+      <button class="btn blanc petit" type="submit">Enregistrer</button><button class="lien" type="button" data-act="suppr-matiere" data-id="${id}" style="color:var(--rouge-t)">Supprimer</button></div></form>`).join('')}</div>
+    <form class="carte" data-form="nouvelle-matiere" style="max-width:760px"><h2>Ajouter une matière</h2>
+      <div class="ligne" style="gap:12px"><input type="color" name="couleur" value="#0EA5E9" aria-label="Couleur" style="width:46px;height:46px;border:1px solid var(--bord-f);border-radius:12px;padding:4px;background:#fff"><input class="entree" name="nom" required placeholder="ex. Anglais, Arabe, Sciences" style="flex:1;min-width:200px"></div>
+      <div class="ligne" style="gap:14px"><span class="small muted">Cycles :</span>${cyc('', ['c1', 'c2', 'c3', 'c4'])}</div>
+      <button class="btn" type="submit">Ajouter</button></form>`;
+}
+
 const ACT = {
   aller(el) { aller(el.dataset.h); },
   fermer() { D.fermerTour(); rendre(); },
@@ -210,6 +280,10 @@ const ACT = {
   revoquer(el) { if (confirm('Annuler cette clé ? Elle ne pourra plus être utilisée.')) { D.revoquer(el.dataset.c); rendre(); } },
   accorder(el) { D.accorder(el.dataset.id); toast('Récompense accordée : la clé est ajoutée à son compte'); rendre(); },
   refuser(el) { D.refuser(el.dataset.id); rendre(); },
+  'suppr-obj'(el) { if (confirm('Supprimer cet objectif pour toutes les familles ?')) { D.supprimerObjectifCatalogue(el.dataset.id); rendre(); } },
+  'suppr-matiere'(el) { if (confirm('Supprimer cette matière et tous ses objectifs, pour toutes les familles ?')) { D.supprimerMatiere(el.dataset.id); rendre(); } },
+  'import-tout'(el) { importLignes.forEach((l) => { l.ok = el.dataset.v === '1'; }); rendre(); },
+  'import-annuler'() { importLignes = null; rendre(); },
   inter(el) { const k = el.dataset.k; D.majReglages({ [k]: !D.reglages()[k] }); rendre(); }
 };
 const FORMS = {
@@ -227,13 +301,41 @@ const FORMS = {
       prefixe: String(fd.get('prefixe') || 'EAM').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'EAM', dureeDefaut: fd.get('dureeDefaut'), grace: n('grace'), enfantsMax: n('enfantsMax') });
     toast('Réglages enregistrés'); rendre();
   },
+  objectif(fd, form) {
+    const exos = String(fd.get('exos') || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    if (!exos.length) throw new Error('Ajoutez au moins un exercice.');
+    const d = { niveau: fd.get('niveau'), matiere: fd.get('matiere'), theme: String(fd.get('theme') || '').trim() || 'Général', titre: String(fd.get('titre') || '').trim(), exos };
+    if (form.dataset.id) D.majObjectifCatalogue(form.dataset.id, d); else D.ajouterObjectifCatalogue(d);
+    toast('Objectif enregistré'); aller('#/programmes?n=' + d.niveau + '&m=' + d.matiere);
+  },
+  async 'import-pdf'(fd, form) {
+    const fichier = fd.get('pdf'); if (!fichier || !fichier.size) throw new Error('Choisissez un fichier PDF.');
+    const bt = form.querySelector('button[type=submit]'); bt.disabled = true; bt.textContent = 'Lecture en cours…';
+    try { const l = nettoyer(await lignesDuPdf(fichier)); if (!l.length) throw new Error('Aucun texte trouvé dans ce PDF.'); importLignes = l.slice(0, 300).map((t) => ({ t, ok: t.length <= 160 })); rendre(); }
+    catch (err) { bt.disabled = false; bt.textContent = 'Lire le PDF'; throw err; }
+  },
+  'import-texte'(fd) { const l = nettoyer(String(fd.get('texte') || '').split('\n')); if (!l.length) throw new Error('Aucune ligne utilisable.'); importLignes = l.map((t) => ({ t, ok: true })); rendre(); },
+  'import-valider'(fd) {
+    const garder = fd.getAll('ok').map(Number).map((i) => String(fd.get('t' + i) || '').trim()).filter(Boolean);
+    if (!garder.length) throw new Error('Cochez au moins une ligne.');
+    const n = fd.get('niveau'), m = fd.get('matiere'), th = String(fd.get('theme') || '').trim() || 'Importé';
+    for (const t of garder) D.ajouterObjectifCatalogue({ niveau: n, matiere: m, theme: th, titre: t, exos: ['Vérifiez ensemble : ' + t] });
+    importLignes = null; toast(garder.length + ' objectifs ajoutés'); aller('#/programmes?n=' + n + '&m=' + m);
+  },
+  matiere(fd, form) { D.majMatiere(form.dataset.id, { nom: String(fd.get('nom') || '').trim(), couleur: fd.get('couleur'), cycles: fd.getAll('cycles') }); toast('Matière enregistrée'); rendre(); },
+  'nouvelle-matiere'(fd) { const nom = String(fd.get('nom') || '').trim(); if (!nom) throw new Error('Nom ?'); D.ajouterMatiere({ nom, couleur: fd.get('couleur'), cycles: fd.getAll('cycles') }); toast('Matière ajoutée'); rendre(); },
   parrain(fd, form) { D.majFamille(form.dataset.id, { parrain: fd.get('parrain') }); toast('Parrain enregistré'); rendre(); }
 };
 document.addEventListener('click', (ev) => { const el = ev.target.closest('[data-act]'); if (el && ACT[el.dataset.act]) ACT[el.dataset.act](el, ev); });
 document.addEventListener('submit', (ev) => {
   const form = ev.target.closest('[data-form]'); if (!form) return; ev.preventDefault();
   const er = form.querySelector('[data-erreur]'); if (er) er.hidden = true;
-  try { FORMS[form.dataset.form](new FormData(form), form); } catch (err) { if (er) { er.textContent = err.message; er.hidden = false; } else toast(err.message); }
+  const montrer = (err) => { if (er) { er.textContent = err.message; er.hidden = false; } else toast(err.message); };
+  try { const r = FORMS[form.dataset.form](new FormData(form), form); if (r && r.catch) r.catch(montrer); } catch (err) { montrer(err); }
+});
+document.addEventListener('change', (ev) => {
+  if (ev.target.dataset.change === 'niveau') aller('#/programmes?n=' + ev.target.value);
+  if (importLignes && ev.target.name === 'ok') { importLignes[Number(ev.target.value)].ok = ev.target.checked; ev.target.closest('label').style.background = ev.target.checked ? 'var(--fond)' : 'transparent'; }
 });
 window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/cles')) derniersCodes = []; rendre(); });
 window.addEventListener('storage', () => { D.recharger(); rendre(); });
