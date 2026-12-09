@@ -1,8 +1,8 @@
 // Tour de contrôle (Ultra-Admin) : familles, clés, parrainage, réglages. Pour le créateur seul.
 // Démo : même navigateur que l'app famille, donc mêmes données (localStorage).
-import * as D from './store.js?v=6';
-import { nomNiveau, CYCLES, cycleDe } from './programme.js?v=6';
-import { esc, logo, ic, toast, copier, lignesDuPdf, nettoyer } from './ui.js?v=6';
+import * as D from './store.js?v=7';
+import { nomNiveau, CYCLES, cycleDe } from './programme.js?v=7';
+import { esc, logo, ic, toast, copier, lignesDuPdf, nettoyer } from './ui.js?v=7';
 
 const $app = document.getElementById('app');
 let derniersCodes = [];
@@ -261,6 +261,7 @@ function pageMatieres() {
     <div class="pile">${Object.entries(M).map(([id, m]) => `<form class="carte" data-form="matiere" data-id="${id}" style="padding:14px 16px"><div class="ligne" style="flex-wrap:wrap;gap:12px">
       <input type="color" name="couleur" value="${esc(m.couleur)}" aria-label="Couleur" style="width:42px;height:42px;border:1px solid var(--bord-f);border-radius:10px;padding:3px;background:#fff">
       <input class="entree" name="nom" value="${esc(m.long)}" style="flex:1;min-width:200px">
+      <input class="entree" name="description" value="${esc(m.description || '')}" placeholder="Présentation courte (affichée aux parents)" style="flex-basis:100%">
       <span class="ligne" style="gap:10px">${cyc(id, m.cycles)}</span>
       <span class="small muted">${D.objectifsCatalogue().filter((o) => o.matiere === id).length} objectifs</span>
       <button class="btn blanc petit" type="submit">Enregistrer</button><button class="lien" type="button" data-act="suppr-matiere" data-id="${id}" style="color:var(--rouge-t)">Supprimer</button></div></form>`).join('')}</div>
@@ -330,7 +331,7 @@ const FORMS = {
     for (const t of garder) D.ajouterObjectifCatalogue({ niveau: n, matiere: m, theme: th, titre: t, exos: ['Vérifiez ensemble : ' + t] });
     importLignes = null; toast(garder.length + ' objectifs ajoutés'); aller('#/programmes?n=' + n + '&m=' + m);
   },
-  matiere(fd, form) { D.majMatiere(form.dataset.id, { nom: String(fd.get('nom') || '').trim(), couleur: fd.get('couleur'), cycles: fd.getAll('cycles') }); toast('Matière enregistrée'); rendre(); },
+  matiere(fd, form) { D.majMatiere(form.dataset.id, { nom: String(fd.get('nom') || '').trim(), couleur: fd.get('couleur'), cycles: fd.getAll('cycles'), description: String(fd.get('description') || '').trim() }); toast('Matière enregistrée'); rendre(); },
   'nouvelle-matiere'(fd) { const nom = String(fd.get('nom') || '').trim(); if (!nom) throw new Error('Nom ?'); D.ajouterMatiere({ nom, couleur: fd.get('couleur'), cycles: fd.getAll('cycles') }); toast('Matière ajoutée'); rendre(); },
   parrain(fd, form) { D.majFamille(form.dataset.id, { parrain: fd.get('parrain') }); toast('Parrain enregistré'); rendre(); }
 };

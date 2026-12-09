@@ -1,9 +1,9 @@
 // Couche de données de la DÉMO : tout est gardé dans le navigateur (localStorage).
 // En production, ces mêmes fonctions parleront au serveur (tour) et au Google Drive de chaque famille.
 // Seul ce fichier lit et écrit les données.
-import { OBJECTIFS, MATIERES, cycleDe } from './programme.js?v=6';
+import { OBJECTIFS, MATIERES, cycleDe } from './programme.js?v=7';
 
-const CLE = 'eam-demo-v4';
+const CLE = 'eam-demo-v5';
 const CLE_SESSION = 'eam-session-v1';
 const CLE_TOUR = 'eam-tour-v1';
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -35,7 +35,7 @@ let etat = null;
 function lire() {
   if (etat) return etat;
   try { etat = JSON.parse(localStorage.getItem(CLE) || 'null'); } catch { etat = null; }
-  if (!etat || etat.v !== 4) { etat = graine(); ecrire(); }
+  if (!etat || etat.v !== 5) { etat = graine(); ecrire(); }
   return etat;
 }
 function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch {} }
@@ -102,15 +102,19 @@ function graine() {
   const lina = suivis.lina; const c10 = OBJECTIFS.find((o) => o.id === 'm-cp-3').exos;
   c10.slice(0, 4).forEach((x) => { lina.exos[x.id] = { etat: 'ok', debut: ajouterJours(t, -12), le: ajouterJours(t, -6), fin: ajouterJours(t, -6) }; });
   lina.exos[c10[4].id] = { etat: 'c', debut: ajouterJours(t, -3), le: ajouterJours(t, -3) };
+  adam.seances = [
+    { le: ajouterJours(t, -1), matieres: { langage: 'oui', maths: 'oui', physique: 'non', arts: 'non', temps: 'non', monde: 'non' }, duree: 20, note: 'Très concentré.' },
+    { le: ajouterJours(t, -3), matieres: { langage: 'oui', maths: 'non', physique: 'oui', arts: 'non', temps: 'non', monde: 'non' }, duree: 15, note: '' }
+  ];
   adam.sessions = [
     { le: ajouterJours(t, -2), objectif: 'l-ps-4', ok: 0, non: 1 },
     { le: ajouterJours(t, -3), objectif: 'l-ps-3', ok: 1, non: 0 },
     { le: ajouterJours(t, -5), objectif: 'p-ps-1', ok: 1, non: 0 },
     { le: ajouterJours(t, -7), objectif: 'l-ps-1', ok: 3, non: 0 }
   ];
-  return { v: 4, reglages: r, catalogue, familles, cles, reclamations: [], suivis };
+  return { v: 5, reglages: r, catalogue, familles, cles, reclamations: [], suivis };
 }
-function suiviVide() { return { axe: '', remarques: '', exos: {}, aVerifier: [], sessions: [], etoiles: 0, masques: [], perso: [], choix: null }; }
+function suiviVide() { return { axe: '', remarques: '', exos: {}, aVerifier: [], sessions: [], seances: [], etoiles: 0, masques: [], perso: [], choix: null }; }
 
 // ---------- catalogue : matières et objectifs (modifiables dans la tour) ----------
 const cat = () => lire().catalogue;
@@ -324,6 +328,18 @@ export function enfantAFini(eid, o, exId) {
   const sv = suivi(eid);
   if (!sv.aVerifier.some((x) => x.exo === exId)) sv.aVerifier.push({ exo: exId, objectif: o.id, le: new Date().toISOString() });
   sv.etoiles += 1; ecrire();
+}
+// ---------- séances (« l'appel » de l'app mosquée : les matières travaillées ce jour-là) ----------
+export function seanceDuJour(eid, d = jour()) { return (suivi(eid).seances || []).find((x) => x.le === d) || null; }
+export function enregistrerSeance(eid, { le = jour(), matieres, duree, note }) {
+  const sv = suivi(eid); sv.seances = sv.seances || [];
+  const x = sv.seances.find((y) => y.le === le);
+  if (x) Object.assign(x, { matieres, duree, note }); else sv.seances.unshift({ le, matieres, duree, note });
+  sv.seances.sort((a, b) => (a.le < b.le ? 1 : -1)); ecrire();
+}
+export function joursTravailles(eid) {
+  const sv = suivi(eid);
+  return new Set([...(sv.seances || []).map((x) => x.le), ...sv.sessions.map((x) => x.le), ...sv.aVerifier.map((x) => x.le.slice(0, 10))]);
 }
 export function majSuivi(eid, champs) { Object.assign(suivi(eid), champs); ecrire(); }
 export function basculerMasque(eid, oid) { const sv = suivi(eid); sv.masques = sv.masques.includes(oid) ? sv.masques.filter((x) => x !== oid) : sv.masques.concat(oid); ecrire(); }

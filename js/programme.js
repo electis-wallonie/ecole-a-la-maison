@@ -12,12 +12,27 @@ export const CYCLES = [
   { id: 'c4', nom: 'Cycle 4', groupe: 'Collège', niveaux: [['5e', '5e'], ['4e', '4e'], ['3e', '3e']] }
 ];
 
+// Les enseignements (« matières ») par cycle, avec leur présentation courte (le « spitch » de chaque enseignement).
+// Les intitulés suivent les programmes ; les présentations sont reformulées pour la démo.
 export const MATIERES = {
-  langage: { nom: 'Langage', long: 'Langage oral et écrit', couleur: '#2F5BEA', cycles: ['c1'] },
-  maths: { nom: 'Mathématiques', long: 'Premiers outils mathématiques', couleur: '#8B5CF6', cycles: ['c1', 'c2', 'c3', 'c4'] },
-  physique: { nom: 'Activités physiques', long: 'Agir à travers les activités physiques', couleur: '#16A34A', cycles: ['c1'] },
-  arts: { nom: 'Arts', long: 'Agir à travers les activités artistiques', couleur: '#F59E0B', cycles: ['c1'] },
-  francais: { nom: 'Français', long: 'Français', couleur: '#2F5BEA', cycles: ['c2', 'c3', 'c4'] }
+  langage: { nom: 'Langage', long: 'Langage oral et écrit', couleur: '#2F5BEA', cycles: ['c1'], description: 'Parler, écouter, enrichir son vocabulaire, et se préparer à lire et à écrire.' },
+  maths: { nom: 'Mathématiques', long: 'Mathématiques', couleur: '#8B5CF6', cycles: ['c1', 'c2', 'c3', 'c4'], description: 'Nombres, calcul, formes et grandeurs : comprendre, compter, raisonner.' },
+  physique: { nom: 'Activités physiques', long: 'Agir à travers les activités physiques', couleur: '#16A34A', cycles: ['c1'], description: 'Se déplacer, s\'équilibrer, lancer, coopérer : bouger pour grandir.' },
+  arts: { nom: 'Arts', long: 'Agir à travers les activités artistiques', couleur: '#F59E0B', cycles: ['c1'], description: 'Dessiner, chanter, écouter, créer avec ses mains et sa voix.' },
+  temps: { nom: 'Temps et espace', long: 'Se repérer dans le temps et l\'espace', couleur: '#0EA5E9', cycles: ['c1'], description: 'Les jours, les saisons, avant et après ; dessus, dessous, devant, derrière.' },
+  monde: { nom: 'Découvrir le monde', long: 'Découvrir le monde du vivant, de la matière et des objets', couleur: '#10B981', cycles: ['c1'], description: 'Observer les animaux, les plantes, l\'eau, les objets, et se poser des questions.' },
+  francais: { nom: 'Français', long: 'Français', couleur: '#2F5BEA', cycles: ['c2', 'c3', 'c4'], description: 'Lire, écrire, parler, et comprendre la langue.' },
+  lv: { nom: 'Langues vivantes', long: 'Langues vivantes', couleur: '#EC4899', cycles: ['c2', 'c3', 'c4'], description: 'Comprendre et parler une autre langue.' },
+  qlm: { nom: 'Questionner le monde', long: 'Questionner le monde', couleur: '#10B981', cycles: ['c2'], description: 'Le vivant, la matière, les objets, le temps et l\'espace.' },
+  sciences: { nom: 'Sciences et technologie', long: 'Sciences et technologie', couleur: '#10B981', cycles: ['c3'], description: 'Observer, expérimenter, comprendre comment le monde fonctionne.' },
+  histgeo: { nom: 'Histoire-géographie', long: 'Histoire et géographie', couleur: '#B45309', cycles: ['c3', 'c4'], description: 'Se repérer dans le temps et sur la carte.' },
+  svt: { nom: 'SVT', long: 'Sciences de la vie et de la Terre', couleur: '#16A34A', cycles: ['c4'], description: 'Le vivant, le corps humain, la planète.' },
+  physchimie: { nom: 'Physique-chimie', long: 'Physique-chimie', couleur: '#0EA5E9', cycles: ['c4'], description: 'La matière, l\'énergie, les mouvements.' },
+  techno: { nom: 'Technologie', long: 'Technologie', couleur: '#64748B', cycles: ['c4'], description: 'Les objets techniques et leur fonctionnement.' },
+  artsplast: { nom: 'Arts plastiques', long: 'Arts plastiques', couleur: '#F59E0B', cycles: ['c2', 'c3', 'c4'], description: 'Dessiner, peindre, construire, regarder des œuvres.' },
+  musique: { nom: 'Éducation musicale', long: 'Éducation musicale', couleur: '#A855F7', cycles: ['c2', 'c3', 'c4'], description: 'Chanter, écouter, jouer avec les sons.' },
+  eps: { nom: 'EPS', long: 'Éducation physique et sportive', couleur: '#16A34A', cycles: ['c2', 'c3', 'c4'], description: 'Courir, sauter, nager, jouer ensemble.' },
+  emc: { nom: 'EMC', long: 'Enseignement moral et civique', couleur: '#64748B', cycles: ['c2', 'c3', 'c4'], description: 'Vivre ensemble, respecter les règles, débattre.' }
 };
 
 // [id, matière, niveau, thème, titre, [exercices]]
@@ -120,6 +135,20 @@ const O = [
     'Il nomme le rouge, le bleu et le jaune sur des feutres.']],
   ['a-ms-1', 'arts', 'MS', 'Univers sonores', 'Chanter une chanson en entier', [
     'Il chante une chanson apprise, du début à la fin.']],
+  // ---------- Se repérer dans le temps et l'espace, cycle 1 ----------
+  ['t-ps-1', 'temps', 'PS', 'L\'espace', 'Dessus, dessous, dedans', [
+    'Il pose le doudou sur la chaise, puis sous la chaise.', 'Il met la balle dans la boîte, puis à côté.']],
+  ['t-ms-1', 'temps', 'MS', 'Le temps', 'Les moments de la journée', [
+    'Il dit ce qu\'on fait le matin, le midi, le soir.', 'Il remet 3 images d\'une journée dans l\'ordre.']],
+  ['t-gs-1', 'temps', 'GS', 'Le temps', 'Les jours de la semaine', [
+    'Il récite les 7 jours dans l\'ordre.', 'Il dit quel jour on est, hier et demain.']],
+  // ---------- Découvrir le monde, cycle 1 ----------
+  ['w-ps-1', 'monde', 'PS', 'Le vivant', 'Nommer les parties du corps', [
+    'Il montre et nomme : tête, bras, jambes, ventre.', 'Il montre et nomme : yeux, nez, bouche, oreilles.']],
+  ['w-ms-1', 'monde', 'MS', 'La matière', 'Ce qui flotte et ce qui coule', [
+    'Dans une bassine, il essaie 5 objets et dit lesquels flottent.']],
+  ['w-gs-1', 'monde', 'GS', 'Le vivant', 'Le cycle d\'une plante', [
+    'Il fait pousser une graine et dessine les étapes.', 'Il remet dans l\'ordre : graine, pousse, fleur.']],
   // ---------- Cycle 2 (démo) ----------
   ['f-cp-1', 'francais', 'CP', 'Lire', 'Lire des syllabes simples', [
     'Écrivez « ma, mi, mo, lu, la ». Il les lit à voix haute.',
