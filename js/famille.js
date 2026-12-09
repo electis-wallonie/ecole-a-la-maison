@@ -1,12 +1,13 @@
 // App de la famille : landing, inscription, clé, connexion, choix Parent / Enfant,
 // espace enfant, espace parent et vue spectateur. Routage par « # ».
-import * as D from './store.js';
-import { CYCLES, MATIERES, nomNiveau, cycleDe, matieresDuNiveau } from './programme.js';
-import { esc, logo, ic, etoile, toast, copier, lireAVoixHaute, avatar } from './ui.js';
+import * as D from './store.js?v=4';
+import { CYCLES, MATIERES, nomNiveau, cycleDe, matieresDuNiveau } from './programme.js?v=4';
+import { esc, logo, ic, etoile, toast, copier, lireAVoixHaute, avatar } from './ui.js?v=4';
 
 const $app = document.getElementById('app');
 let pin = '';
 let recents = [];
+let nbEnfants = 0; // nombre d'enfants choisi à l'installation
 let importLignes = null; // lignes lues dans un PDF ou une liste collée, en attente de relecture
 
 // ---------- routage ----------
@@ -56,7 +57,7 @@ function rendre() {
 }
 
 function barreDemo() {
-  return `<div class="demo-bar"><span>Démo : les données restent sur cet appareil.</span><a href="tour/">Ouvrir la tour</a><button type="button" data-act="reset">Tout remettre à zéro</button></div>`;
+  return `<div class="demo-bar"><span>Démo (version 4) : les données restent sur cet appareil.</span><a href="tour/">Ouvrir la tour</a><button type="button" data-act="reset">Tout remettre à zéro</button></div>`;
 }
 
 // ---------- public ----------
@@ -182,17 +183,22 @@ function installation(n) {
       <p class="small muted">Il sert à revenir dans l'espace parent quand l'enfant a fini. Votre enfant ne doit pas le connaître.</p>
       <div class="erreur" data-erreur hidden></div>
       <button class="btn gros plein" type="submit">Continuer</button></form></div></div>`;
-  if (n === 2) return `<div class="page"><div class="col large">${etapes(2)}
+  if (n === 2) {
+    const nb = nbEnfants || Math.max(1, f.enfants.length);
+    const lignes = Array.from({ length: nb }, (_, i) => f.enfants[i] || { id: '', prenom: '', niveau: 'PS' });
+    return `<div class="page"><div class="col large">${etapes(2)}
     <a class="retour" href="#/installation?etape=1">${ic('retour', 18)} Retour</a>
-    <h1>Vos enfants</h1><p class="muted">Ajoutez chaque enfant avec son niveau scolaire. Vous pourrez en ajouter d'autres plus tard.</p>
-    ${f.enfants.length ? `<div class="liste">${f.enfants.map((e) => `<div class="rang"><span class="ligne">${avatar(e.prenom, 36)}<span><strong>${esc(e.prenom)}</strong><br><span class="small muted">${esc(nomNiveau(e.niveau))}</span></span></span><button class="lien" type="button" data-act="inst-retirer" data-id="${e.id}" style="color:var(--rouge-t)">Retirer</button></div>`).join('')}</div>` : ''}
-    <form class="carte" data-form="inst-enfant">
-      <div class="g2" style="gap:10px"><label class="champ"><span>Prénom</span><input class="entree" name="prenom" required ${f.enfants.length ? '' : 'autofocus'}></label>
-        <label class="champ"><span>Niveau</span><select class="entree" name="niveau">${optionsNiveaux('PS')}</select></label></div>
+    <h1>Combien d'enfants ?</h1><p class="muted">Vous pourrez en ajouter ou en retirer à tout moment dans votre espace parent.</p>
+    <div class="ligne" role="group" aria-label="Nombre d'enfants">${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => `<button class="choix" type="button" data-act="nb-enfants" data-n="${k}" aria-pressed="${k === nb}" style="min-width:48px;justify-content:center">${k}</button>`).join('')}<button class="choix" type="button" data-act="nb-enfants" data-n="${nb + 1}" aria-label="Un de plus">+</button></div>
+    <form class="pile" data-form="inst-enfants">
+      ${lignes.map((e, i) => `<section class="carte"><div class="entre"><strong>Enfant ${i + 1}</strong>${nb > 1 ? `<button class="lien" type="button" data-act="nb-moins" data-i="${i}" style="color:var(--rouge-t)">Retirer</button>` : ''}</div>
+        <input type="hidden" name="id" value="${esc(e.id)}">
+        <div class="g2" style="gap:10px"><label class="champ"><span>Prénom</span><input class="entree" name="prenom" value="${esc(e.prenom)}" required ${i === 0 && !e.prenom ? 'autofocus' : ''}></label>
+          <label class="champ"><span>Niveau scolaire</span><select class="entree" name="niveau">${optionsNiveaux(e.niveau)}</select></label></div></section>`).join('')}
       <div class="erreur" data-erreur hidden></div>
-      <button class="btn blanc" type="submit">${ic('plus', 18)} ${f.enfants.length ? 'Ajouter un autre enfant' : 'Ajouter cet enfant'}</button></form>
-    <button class="btn gros plein" type="button" data-act="aller" data-h="#/installation?etape=3" ${f.enfants.length ? '' : 'disabled'}>Continuer</button>
+      <button class="btn gros plein" type="submit">Continuer</button></form>
   </div></div>`;
+  }
   const options = [['officiel', 'Programme officiel', 'Déjà prêt pour son niveau. Conseillé.'], ['perso', 'Mes propres objectifs', 'Vous partez de zéro et vous les écrivez.'], ['import', 'Importer un document', 'Un PDF ou une liste : la progression de l\'école, une fiche…']];
   return `<div class="page"><div class="col large">${etapes(3)}
     <a class="retour" href="#/installation?etape=2">${ic('retour', 18)} Retour</a>
@@ -354,7 +360,7 @@ function bravo(e, n) {
 function coque(actif, contenu) {
   const f = fam(); const e = enfantCourant();
   const nb = f.enfants.reduce((a, x) => a + D.suivi(x.id).aVerifier.length, 0);
-  const items = [['jour', "Aujourd'hui", '#/p', 'jour', nb], ['enfant', e.prenom, '#/p/enfant', 'enfant'], ['progres', 'Progrès', '#/p/progres', 'progres'], ['compte', 'Compte', '#/p/compte', 'compte']];
+  const items = [['jour', "Aujourd'hui", '#/p', 'jour', nb], ['enfant', f.enfants.length > 1 ? 'Enfants' : e.prenom, f.enfants.length > 1 ? '#/p/enfants' : '#/p/enfant', 'enfant'], ['progres', 'Progrès', '#/p/progres', 'progres'], ['compte', 'Compte', '#/p/compte', 'compte']];
   const nav = (cls) => items.map(([id, l, h, icn, n]) => `<a class="${cls}" href="${h}" ${id === actif ? 'aria-current="page"' : ''}>${ic(icn, cls === 'nav' ? 20 : 22)}<span>${esc(l)}</span>${n && cls === 'nav' ? `<span class="pastille">${n}</span>` : ''}</a>`).join('');
   const a = D.acces(f.id);
   return `<div class="shell"><nav class="side" aria-label="Navigation"><div class="marque">${logo(34)}<span>${esc(D.reglages().nomApp)}</span></div>${nav('nav')}
@@ -364,8 +370,7 @@ function coque(actif, contenu) {
 }
 function puceEnfants() {
   const f = fam(); const e = enfantCourant();
-  if (f.enfants.length < 2) return '';
-  return `<div class="ligne" role="group" aria-label="Enfant">${f.enfants.map((x) => `<button class="choix" type="button" data-act="enfant-courant" data-id="${x.id}" aria-pressed="${x.id === e.id}">${avatar(x.prenom, 28)}${esc(x.prenom)} · ${esc(x.niveau)}</button>`).join('')}</div>`;
+  return `<div class="ligne" role="group" aria-label="Enfant">${f.enfants.length > 1 ? f.enfants.map((x) => `<button class="choix" type="button" data-act="enfant-courant" data-id="${x.id}" aria-pressed="${x.id === e.id}">${avatar(x.prenom, 28)}${esc(x.prenom)} · ${esc(x.niveau)}</button>`).join('') : ''}<a class="choix" href="#/p/enfants" aria-label="Gérer les enfants">${ic('plus', 16)} ${f.enfants.length > 1 ? 'Gérer' : 'Ajouter un enfant'}</a></div>`;
 }
 
 function espaceParent(p, q) {
@@ -373,6 +378,7 @@ function espaceParent(p, q) {
     case 'verifier': return coque('jour', verifier());
     case 'faire': return coque('jour', faire(p[2], Number(q.get('i') || 0)));
     case 'enfant': return coque('enfant', ficheEnfant());
+    case 'enfants': return coque('enfant', mesEnfants());
     case 'progres': return coque('progres', progres(q));
     case 'objectif': return coque('progres', detailObjectif(p[2]));
     case 'ajouter': return coque('progres', ajouterObjectif(q));
@@ -461,10 +467,31 @@ function faire(oid, i) {
   </div>`;
 }
 
+function mesEnfants() {
+  const f = fam(); const opts = [['officiel', 'Programme officiel'], ['perso', 'Mes propres objectifs'], ['import', 'Importer un document']];
+  return `<header class="entre"><div><span class="muted">Famille ${esc(f.nom)}</span><h1>Mes enfants</h1></div></header>
+    <div class="g2">
+      <form class="carte" data-form="nouvel-enfant"><h2>Ajouter un enfant</h2>
+        <label class="champ"><span>Prénom</span><input class="entree" name="prenom" required></label>
+        <label class="champ"><span>Niveau scolaire</span><select class="entree" name="niveau">${optionsNiveaux('CP')}</select></label>
+        <div class="pile" style="gap:8px"><span class="small muted" style="font-weight:600">Son programme</span>${opts.map(([v, l], i) => `<label class="choix-prog"><input type="radio" name="programme" value="${v}" ${i === 0 ? 'checked' : ''}><span><strong>${l}</strong></span></label>`).join('')}</div>
+        <div class="erreur" data-erreur hidden></div>
+        <button class="btn" type="submit">${ic('plus', 18)} Ajouter</button></form>
+      <div class="pile">${f.enfants.map((e) => `<section class="carte">
+        <div class="entre"><span class="ligne" style="flex-wrap:nowrap">${avatar(e.prenom, 44)}<span><strong style="font-size:17px">${esc(e.prenom)}</strong><br><span class="small muted">${esc(nomNiveau(e.niveau))} · ${e.programme === 'perso' ? 'objectifs perso' : 'programme officiel'}</span></span></span>
+          <button class="btn blanc petit" type="button" data-act="ouvrir-enfant" data-id="${e.id}">Ouvrir</button></div>
+        <form class="g2" data-form="maj-enfant" data-id="${e.id}" style="gap:10px;align-items:end"><label class="champ"><span>Prénom</span><input class="entree" name="prenom" value="${esc(e.prenom)}" required></label>
+          <label class="champ"><span>Niveau</span><select class="entree" name="niveau">${optionsNiveaux(e.niveau)}</select></label>
+          <button class="btn blanc petit" type="submit">Enregistrer</button>
+          <button class="lien" type="button" data-act="suppr-enfant" data-id="${e.id}" style="color:var(--rouge-t);justify-self:start">Supprimer cet enfant</button></form>
+      </section>`).join('')}</div>
+    </div>`;
+}
+
 function ficheEnfant() {
   const e = enfantCourant(); const sv = D.suivi(e.id);
   const possibles = matieresDuNiveau(e.niveau);
-  return `<header class="entre"><div class="ligne">${avatar(e.prenom, 56)}<div><h1>${esc(e.prenom)}</h1><span class="muted">${esc(nomNiveau(e.niveau))} · ${esc(cycleDe(e.niveau).nom)}</span></div></div></header>
+  return `<header class="entre"><div class="ligne">${avatar(e.prenom, 56)}<div><h1>${esc(e.prenom)}</h1><span class="muted">${esc(nomNiveau(e.niveau))} · ${esc(cycleDe(e.niveau).nom)}</span></div></div><a class="btn blanc petit" href="#/p/enfants">Mes enfants</a></header>
     ${puceEnfants()}
     <div class="g2"><div class="pile">
       <section class="carte"><h2>Niveau scolaire</h2><form class="ligne" data-form="niveau" style="flex-wrap:nowrap"><select class="entree" name="niveau">${optionsNiveaux(e.niveau)}</select><button class="btn petit" type="submit">Changer</button></form></section>
@@ -573,8 +600,14 @@ function reglagesParent() {
         <p class="small muted">${pf.epreuve === 'choix' ? 'Choisissez-la dans Progrès, sur un objectif : « Choisir comme épreuve du jour ».' : 'Un objectif non validé du niveau de l\'enfant, différent chaque jour.'}</p></section>
       <section class="carte"><div class="entre"><h2>Rendez-vous</h2><input class="entree" type="time" data-change="heure" value="${esc(pf.heure)}" style="width:130px"></div>
         <div class="jours">${jours.map((l, i) => `<button type="button" data-act="pref-jour" data-j="${i + 1}" class="${pf.jours.includes(i + 1) ? 'fait' : ''}" aria-pressed="${pf.jours.includes(i + 1)}">${l}</button>`).join('')}</div></section>
-      <section class="carte"><h2>Enfants</h2>${f.enfants.map((e) => `<div class="entre"><span class="ligne">${avatar(e.prenom, 30)}${esc(e.prenom)}</span><span class="muted small">${esc(nomNiveau(e.niveau))}</span></div>`).join('')}
-        <form class="ligne" data-form="enfant" style="flex-wrap:nowrap"><input class="entree" name="prenom" placeholder="Prénom" required><select class="entree" name="niveau" style="max-width:150px">${optionsNiveaux('CP')}</select><button class="btn petit" type="submit">Ajouter</button></form></section>
+      <section class="carte"><div class="entre"><h2>Enfants</h2><a class="lien" href="#/p/enfants">Gérer</a></div>${f.enfants.map((e) => `<div class="entre"><span class="ligne">${avatar(e.prenom, 30)}${esc(e.prenom)}</span><span class="muted small">${esc(nomNiveau(e.niveau))}</span></div>`).join('')}
+        <a class="btn blanc petit" href="#/p/enfants" style="align-self:flex-start">${ic('plus', 16)} Ajouter, modifier ou supprimer</a></section>
+      <form class="carte" data-form="infos"><h2>Mes informations</h2>
+        <div class="g2" style="gap:10px"><label class="champ"><span>Prénom</span><input class="entree" name="prenom" value="${esc(f.prenom)}" required></label><label class="champ"><span>Nom</span><input class="entree" name="nom" value="${esc(f.nom)}" required></label></div>
+        <label class="champ"><span>Téléphone (WhatsApp)</span><input class="entree" name="tel" value="${esc(f.tel)}"></label>
+        <label class="champ"><span>Gmail réservé à l'app</span><input class="entree" name="gmail" type="email" value="${esc(f.gmail)}"></label>
+        <label class="champ"><span>Nouveau mot de passe (laisser vide pour garder l'actuel)</span><input class="entree" name="mdp" type="password" autocomplete="new-password"></label>
+        <button class="btn blanc petit" type="submit" style="align-self:flex-start">Enregistrer</button></form>
     </div><div class="pile">
       <section class="carte"><h2>Code parent</h2><form class="ligne" data-form="pin" style="flex-wrap:nowrap"><input class="entree" name="pin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="Nouveau code (4 chiffres)" required><button class="btn petit" type="submit">Changer</button></form></section>
       <section class="carte"><h2>Accès spectateur</h2><p class="small muted">Un lien en lecture seule, pour un grand-parent ou l'autre parent.</p>
@@ -652,6 +685,20 @@ const ACT = {
   copier(el) { copier(el.dataset.t); },
   'pref-epreuve'(el) { const f = fam(); D.majFamille(f.id, { preferences: { ...f.preferences, epreuve: el.dataset.v } }); rendre(); },
   'pref-jour'(el) { const f = fam(); const j = Number(el.dataset.j); const js = f.preferences.jours.includes(j) ? f.preferences.jours.filter((x) => x !== j) : f.preferences.jours.concat(j); D.majFamille(f.id, { preferences: { ...f.preferences, jours: js } }); rendre(); },
+  'nb-enfants'(el) { nbEnfants = Math.max(1, Math.min(20, Number(el.dataset.n))); rendre(); },
+  'nb-moins'(el) {
+    const f = fam(); const i = Number(el.dataset.i); const e = f.enfants[i];
+    const form = el.closest('form'); const vals = [...form.querySelectorAll('section')].map((sec) => ({ id: sec.querySelector('[name=id]').value, prenom: sec.querySelector('[name=prenom]').value, niveau: sec.querySelector('[name=niveau]').value }));
+    vals.forEach((v) => { if (v.id) D.majEnfant(f.id, v.id, { prenom: v.prenom || D.famille(f.id).enfants.find((x) => x.id === v.id).prenom, niveau: v.niveau }); });
+    if (e) D.retirerEnfant(f.id, e.id);
+    nbEnfants = Math.max(1, (nbEnfants || Math.max(1, f.enfants.length)) - 1); rendre();
+  },
+  'ouvrir-enfant'(el) { majSession({ eid: el.dataset.id }); aller('#/p/enfant'); },
+  'suppr-enfant'(el) {
+    const f = fam(); if (f.enfants.length < 2) return toast('Il faut au moins un enfant. Modifiez plutôt son prénom ou son niveau.');
+    const e = f.enfants.find((x) => x.id === el.dataset.id);
+    if (confirm('Supprimer ' + e.prenom + ' et tout son suivi ?')) { D.retirerEnfant(f.id, e.id); if (sess().eid === e.id) majSession({ eid: '' }); toast(e.prenom + ' a été supprimé'); rendre(); }
+  },
   'inst-retirer'(el) { D.retirerEnfant(fam().id, el.dataset.id); rendre(); },
   programme(el) { const e = enfantCourant(); D.majEnfant(fam().id, e.id, { programme: el.dataset.v }); rendre(); },
   'import-tout'(el) { importLignes.forEach((l) => { l.ok = el.dataset.v === '1'; }); rendre(); },
@@ -686,6 +733,35 @@ const FORMS = {
     aller('#/p/objectif/' + id);
   },
   'inst-pin'(fd) { const p = String(fd.get('pin') || ''); if (!/^[0-9]{4}$/.test(p)) throw new Error('Le code doit faire exactement 4 chiffres.'); D.majFamille(fam().id, { pin: p }); aller('#/installation?etape=2'); },
+  'inst-enfants'(fd) {
+    const f = fam(); const ids = fd.getAll('id'), prenoms = fd.getAll('prenom').map((x) => String(x).trim()), niveaux = fd.getAll('niveau');
+    if (prenoms.some((p) => !p)) throw new Error('Indiquez le prénom de chaque enfant.');
+    const r = D.reglages(); if (r.enfantsMax && prenoms.length > r.enfantsMax) throw new Error('Maximum ' + r.enfantsMax + ' enfants.');
+    const gardes = new Set();
+    prenoms.forEach((p, i) => {
+      const ex = ids[i] && f.enfants.find((x) => x.id === ids[i]);
+      if (ex) { D.majEnfant(f.id, ex.id, { prenom: p, niveau: niveaux[i], matieres: ex.niveau === niveaux[i] ? ex.matieres : matieresDuNiveau(niveaux[i]) }); gardes.add(ex.id); }
+      else gardes.add(D.ajouterEnfant(f.id, p, niveaux[i]).id);
+    });
+    for (const e of [...D.famille(f.id).enfants]) if (!gardes.has(e.id)) D.retirerEnfant(f.id, e.id);
+    nbEnfants = 0; aller('#/installation?etape=3');
+  },
+  'maj-enfant'(fd, form) {
+    const f = fam(); const e = f.enfants.find((x) => x.id === form.dataset.id); const n = fd.get('niveau');
+    D.majEnfant(f.id, e.id, { prenom: String(fd.get('prenom')).trim() || e.prenom, niveau: n, matieres: n === e.niveau ? e.matieres : matieresDuNiveau(n) }); toast('Enregistré'); rendre();
+  },
+  'nouvel-enfant'(fd) {
+    const f = fam(); const r = D.reglages(); const p = String(fd.get('prenom') || '').trim(); if (!p) throw new Error('Indiquez le prénom.');
+    if (r.enfantsMax && f.enfants.length >= r.enfantsMax) throw new Error('Nombre maximum d\'enfants atteint.');
+    const choix = fd.get('programme'); const e = D.ajouterEnfant(f.id, p, fd.get('niveau'), choix === 'officiel' ? 'officiel' : 'perso');
+    majSession({ eid: e.id }); toast(p + ' a été ajouté');
+    if (choix === 'import') { importLignes = null; aller('#/p/importer?e=' + e.id); } else rendre();
+  },
+  infos(fd) {
+    const f = fam(); const ch = { prenom: fd.get('prenom'), nom: fd.get('nom'), tel: fd.get('tel'), gmail: fd.get('gmail') };
+    const m = String(fd.get('mdp') || ''); if (m) { if (m.length < 4) throw new Error('Mot de passe : 4 caractères minimum.'); ch.mdp = m; }
+    D.majFamille(f.id, ch); toast('Informations enregistrées'); rendre();
+  },
   'inst-enfant'(fd) { const f = fam(); const r = D.reglages(); const p = String(fd.get('prenom') || '').trim(); if (!p) throw new Error('Indiquez le prénom.'); if (r.enfantsMax && f.enfants.length >= r.enfantsMax) throw new Error('Nombre maximum d\'enfants atteint.'); D.ajouterEnfant(f.id, p, fd.get('niveau')); rendre(); },
   'inst-programme'(fd) {
     const f = fam(); let aImporter = null;

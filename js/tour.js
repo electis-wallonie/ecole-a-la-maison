@@ -1,8 +1,8 @@
 // Tour de contrôle (Ultra-Admin) : familles, clés, parrainage, réglages. Pour le créateur seul.
 // Démo : même navigateur que l'app famille, donc mêmes données (localStorage).
-import * as D from './store.js';
-import { nomNiveau } from './programme.js';
-import { esc, logo, ic, toast, copier } from './ui.js';
+import * as D from './store.js?v=4';
+import { nomNiveau } from './programme.js?v=4';
+import { esc, logo, ic, toast, copier } from './ui.js?v=4';
 
 const $app = document.getElementById('app');
 let derniersCodes = [];

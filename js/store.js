@@ -1,7 +1,7 @@
 // Couche de données de la DÉMO : tout est gardé dans le navigateur (localStorage).
 // En production, ces mêmes fonctions parleront au serveur (tour) et au Google Drive de chaque famille.
 // Seul ce fichier lit et écrit les données.
-import { OBJECTIFS, matieresDuNiveau } from './programme.js';
+import { OBJECTIFS, matieresDuNiveau } from './programme.js?v=4';
 
 const CLE = 'eam-demo-v2';
 const CLE_SESSION = 'eam-session-v1';
