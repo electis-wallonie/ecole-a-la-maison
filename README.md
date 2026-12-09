@@ -28,13 +28,14 @@ Application de suivi pédagogique pour les familles, calée sur les programmes o
 
 ## Le parcours à tester
 
-1. Ouvrir le lien d'invitation de Karim et s'inscrire.
+1. Ouvrir le lien d'invitation de Karim et s'inscrire (le parent seulement).
 2. Ouvrir la tour, Familles, la nouvelle famille, « Générer une clé ».
 3. Revenir dans l'app, coller la clé : le filleul compte pour Karim.
-4. Choisir Enfant, faire la mission du jour, « J'ai fini ! ».
-5. Cadenas, code parent, « Vérifier » : « Réussi » ou « Pas encore ».
-6. Se connecter comme Karim, Compte : « Réclamer mon année offerte ».
-7. Dans la tour, Parrainage : « Accorder ».
+4. Première installation : code parent, enfants (prénom + niveau), programme de chaque enfant (officiel, objectifs perso ou import d'un document).
+5. Choisir Enfant, faire la mission du jour, « J'ai fini ! ».
+6. Cadenas, code parent, « Vérifier » : « Réussi » ou « Pas encore ».
+7. Se connecter comme Karim, Compte : « Réclamer mon année offerte ».
+8. Dans la tour, Parrainage : « Accorder ».
 
 ## Règles
 
@@ -42,7 +43,10 @@ Application de suivi pédagogique pour les familles, calée sur les programmes o
 - **Clés** : dates libres, année scolaire ou durée (1, 2, 3, 6 mois, 1 an), prix libre, réservable à une famille, à usage unique.
 - **Parrainage** : le filleul est rattaché à l'inscription (code ou lien) et compte quand il active sa **première clé achetée**, une seule fois. Seuil, récompense, maximum par période, découpage de l'année et validation manuelle ou automatique se règlent dans la tour. Le parrain se corrige dans la tour tant que la première clé n'est pas activée.
 - **Deux espaces** : après la connexion, Parent ou Enfant. L'enfant fait ses défis (« J'ai fini ! ») ; le parent vérifie. Revenir de l'espace enfant à l'espace parent demande le code parent à 4 chiffres.
-- **Programme** : livré dans l'app (`js/programme.js`). Le parent choisit les matières de chaque enfant, peut masquer un objectif ou ajouter les siens.
+- **Inscription** : le parent seulement (identité, WhatsApp, Gmail réservé à l'app, identifiant, mot de passe, code de parrainage).
+- **Première installation**, juste après l'activation de la clé : code parent à 4 chiffres, enfants avec leur niveau, puis le programme de chaque enfant.
+- **Programme** : le programme officiel est livré dans l'app (`js/programme.js`). Pour chaque enfant, le parent choisit « Programme officiel » ou « Mes objectifs seulement », coche les matières, masque ou ajoute des objectifs, ajoute des exercices à ses objectifs.
+- **Import d'un document** : un PDF avec du texte (lu dans le navigateur avec pdf.js, `vendor/pdfjs`) ou une liste collée. L'app propose une ligne par objectif ; le parent relit, corrige, coche, choisit la matière. Les PDF scannés (photos) ne sont pas lus.
 
 ## Ce qui change à la mise en service
 
@@ -61,6 +65,7 @@ js/programme.js     cycles, niveaux, matières, objectifs, exercices
 js/famille.js       écrans de l'app des familles
 js/tour.js          écrans de la tour
 js/ui.js            outils d'affichage (logo, icônes, messages)
+vendor/pdfjs/       lecteur de PDF (pdf.js 3.11, licence Apache 2.0)
 ```
 
 Pas de framework, pas de compilation : les fichiers sont servis tels quels.

@@ -7,6 +7,7 @@ import { esc, logo, ic, etoile, toast, copier, lireAVoixHaute, avatar } from './
 const $app = document.getElementById('app');
 let pin = '';
 let recents = [];
+let importLignes = null; // lignes lues dans un PDF ou une liste collée, en attente de relecture
 
 // ---------- routage ----------
 function route() {
@@ -30,7 +31,8 @@ function rendre() {
   const publique = ['', 'inscription', 'connexion', 's'];
   const tete = p[0] || '';
   if (!publique.includes(tete) && !f) return aller('#/connexion');
-  if (['profil', 'qui', 'e', 'pin', 'p'].includes(tete) && !D.acces(f.id).actif) return aller('#/cle');
+  if (['profil', 'qui', 'e', 'pin', 'p', 'installation'].includes(tete) && !D.acces(f.id).actif) return aller('#/cle');
+  if (['profil', 'qui', 'e', 'pin', 'p'].includes(tete) && (!f.installe || !f.enfants.length)) return aller('#/installation');
   if (tete === 'p' && sess().profil !== 'parent') return aller('#/pin');
   if (tete === 'e' && sess().profil !== 'enfant') return aller('#/qui');
   let html;
@@ -39,6 +41,7 @@ function rendre() {
     case 'inscription': html = inscription(q); break;
     case 'connexion': html = connexion(); break;
     case 'cle': html = pageCle(q); break;
+    case 'installation': html = installation(Number(q.get('etape') || 1)); break;
     case 'profil': html = profil(); break;
     case 'qui': html = qui(); break;
     case 'pin': html = pagePin(); break;
@@ -113,13 +116,10 @@ function inscription(q) {
       <label class="champ"><span>Gmail réservé à l'app (pour la sauvegarde)</span><input class="entree" name="gmail" type="email" required placeholder="famille.nom.ecole@gmail.com"></label>
       <div class="g2"><label class="champ"><span>Identifiant (c'est aussi votre code de parrainage)</span><input class="entree" name="id" data-check="id" required autocapitalize="none" placeholder="ex. karim"><span class="aide" data-aide="id"></span></label>
         <label class="champ"><span>Mot de passe</span><input class="entree" name="mdp" type="password" required minlength="4"></label></div>
-      <div class="g2"><label class="champ"><span>Prénom de l'enfant</span><input class="entree" name="enfant" required></label>
-        <label class="champ"><span>Son niveau</span><select class="entree" name="niveau">${optionsNiveaux('PS')}</select></label></div>
-      <label class="champ"><span>Code parent à 4 chiffres (pour quitter l'espace enfant)</span><input class="entree" name="pin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required placeholder="ex. 2580"></label>
       ${r.affiliationActive ? `<label class="champ"><span>Code de parrainage (facultatif)</span><input class="entree ${pf ? 'ok' : ''}" name="parrain" data-check="parrain" value="${esc(parrain)}" autocapitalize="none"><span class="aide ${pf ? 'ok' : ''}" data-aide="parrain">${pf ? '✓ Parrain trouvé : ' + esc(pf.prenom) : ''}</span></label>` : ''}
       <div class="erreur" data-erreur hidden></div>
       <button class="btn gros plein" type="submit">Créer mon compte</button>
-      <p class="small muted center">Ensuite, vous nous écrivez sur WhatsApp pour régler l'abonnement et recevoir votre clé d'accès.</p>
+      <p class="small muted center">Ensuite, vous nous écrivez sur WhatsApp pour régler l'abonnement et recevoir votre clé. Vos enfants, vous les ajoutez juste après, à la première installation.</p>
     </form>
   </div></div>`;
 }
@@ -150,7 +150,7 @@ function pageCle(q) {
       <div class="center" style="padding-top:20px"><span class="rondicone" style="background:var(--vert);color:#fff;margin:0 auto">${ic('coche', 44, 2.6)}</span></div>
       <h1 class="center">C'est activé !</h1>
       <div class="bandeau vert"><span><strong>Clé valide</strong><br>Du ${D.dateLongue(k.du)} au ${D.dateLongue(k.au)}</span></div>
-      <a class="btn gros plein" href="#/profil">Commencer</a>
+      <a class="btn gros plein" href="${fam().installe ? '#/profil' : '#/installation'}">${fam().installe ? 'Continuer' : 'Installer mon espace'}</a>
     </div></div>`;
   }
   const msg = encodeURIComponent(`Bonjour, je viens de m'inscrire sur ${r.nomApp} (identifiant : ${f.id}). Je souhaite recevoir ma clé d'accès.`);
@@ -169,6 +169,95 @@ function pageCle(q) {
     <div class="encart-demo"><strong>Démo</strong><span>Ouvrez <a href="tour/" target="_blank">la tour</a> (clé <b>demo</b>), allez dans Familles, ouvrez « ${esc(f.prenom)} ${esc(f.nom)} » puis « Générer une clé ». Collez-la ici.</span></div>
     <button class="lien" type="button" data-act="deconnexion">Se déconnecter</button>
   </div></div>`;
+}
+
+// ---------- première installation ----------
+function etapes(n) { return `<div class="etapes">${[1, 2, 3].map((k) => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}</div><span class="small" style="color:var(--bleu-f);font-weight:700">Étape ${n} sur 3</span>`; }
+function installation(n) {
+  const f = fam();
+  if (n === 1) return `<div class="page"><div class="col">${etapes(1)}
+    <h1>Bienvenue, ${esc(f.prenom)} !</h1><p class="muted">Trois petites étapes et votre espace est prêt.</p>
+    <form class="pile" data-form="inst-pin">
+      <label class="champ"><span>Choisissez un code parent à 4 chiffres</span><input class="entree cle" name="pin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" value="${esc(f.pin)}" required autofocus placeholder="••••"></label>
+      <p class="small muted">Il sert à revenir dans l'espace parent quand l'enfant a fini. Votre enfant ne doit pas le connaître.</p>
+      <div class="erreur" data-erreur hidden></div>
+      <button class="btn gros plein" type="submit">Continuer</button></form></div></div>`;
+  if (n === 2) return `<div class="page"><div class="col large">${etapes(2)}
+    <a class="retour" href="#/installation?etape=1">${ic('retour', 18)} Retour</a>
+    <h1>Vos enfants</h1><p class="muted">Ajoutez chaque enfant avec son niveau scolaire. Vous pourrez en ajouter d'autres plus tard.</p>
+    ${f.enfants.length ? `<div class="liste">${f.enfants.map((e) => `<div class="rang"><span class="ligne">${avatar(e.prenom, 36)}<span><strong>${esc(e.prenom)}</strong><br><span class="small muted">${esc(nomNiveau(e.niveau))}</span></span></span><button class="lien" type="button" data-act="inst-retirer" data-id="${e.id}" style="color:var(--rouge-t)">Retirer</button></div>`).join('')}</div>` : ''}
+    <form class="carte" data-form="inst-enfant">
+      <div class="g2" style="gap:10px"><label class="champ"><span>Prénom</span><input class="entree" name="prenom" required ${f.enfants.length ? '' : 'autofocus'}></label>
+        <label class="champ"><span>Niveau</span><select class="entree" name="niveau">${optionsNiveaux('PS')}</select></label></div>
+      <div class="erreur" data-erreur hidden></div>
+      <button class="btn blanc" type="submit">${ic('plus', 18)} ${f.enfants.length ? 'Ajouter un autre enfant' : 'Ajouter cet enfant'}</button></form>
+    <button class="btn gros plein" type="button" data-act="aller" data-h="#/installation?etape=3" ${f.enfants.length ? '' : 'disabled'}>Continuer</button>
+  </div></div>`;
+  const options = [['officiel', 'Programme officiel', 'Déjà prêt pour son niveau. Conseillé.'], ['perso', 'Mes propres objectifs', 'Vous partez de zéro et vous les écrivez.'], ['import', 'Importer un document', 'Un PDF ou une liste : la progression de l\'école, une fiche…']];
+  return `<div class="page"><div class="col large">${etapes(3)}
+    <a class="retour" href="#/installation?etape=2">${ic('retour', 18)} Retour</a>
+    <h1>Le programme de chaque enfant</h1><p class="muted">Vous pourrez tout changer ensuite dans la fiche de l'enfant.</p>
+    <form class="pile" data-form="inst-programme">
+    ${f.enfants.map((e) => `<section class="carte"><div class="ligne">${avatar(e.prenom, 36)}<div><strong>${esc(e.prenom)}</strong><div class="small muted">${esc(nomNiveau(e.niveau))}</div></div></div>
+      <div class="pile" style="gap:8px">${options.map(([v, t, d]) => `<label class="choix-prog"><input type="radio" name="prog-${e.id}" value="${v}" ${(e.programme || 'officiel') === v ? 'checked' : ''}><span><strong>${t}</strong><br><span class="small muted">${d}</span></span></label>`).join('')}</div>
+      <div class="pile" style="gap:6px"><span class="small muted" style="font-weight:600">Matières suivies</span><div class="ligne">${matieresDuNiveau(e.niveau).map((m) => `<label class="ligne" style="gap:6px;font-size:14px;padding:6px 10px;border:1px solid var(--bord);border-radius:999px"><input type="checkbox" name="mat-${e.id}" value="${m}" ${e.matieres.includes(m) ? 'checked' : ''}><i class="point" style="background:${MATIERES[m].couleur}"></i>${esc(MATIERES[m].nom)}</label>`).join('')}</div></div>
+    </section>`).join('')}
+    <button class="btn gros plein" type="submit">Terminer</button></form>
+  </div></div>`;
+}
+
+// ---------- import d'un document (PDF ou liste) ----------
+let pdfjs = null;
+function chargerPdfJs() {
+  if (pdfjs) return Promise.resolve(pdfjs);
+  return new Promise((ok, ko) => {
+    const sc = document.createElement('script');
+    sc.src = 'vendor/pdfjs/pdf.min.js';
+    sc.onload = () => { pdfjs = window.pdfjsLib; pdfjs.GlobalWorkerOptions.workerSrc = new URL('vendor/pdfjs/pdf.worker.min.js', location.href).href; ok(pdfjs); };
+    sc.onerror = () => ko(new Error('Impossible de charger le lecteur de PDF. Vérifiez la connexion.'));
+    document.head.appendChild(sc);
+  });
+}
+async function lignesDuPdf(fichier) {
+  const lib = await chargerPdfJs();
+  const doc = await lib.getDocument({ data: await fichier.arrayBuffer() }).promise;
+  const lignes = [];
+  for (let p = 1; p <= Math.min(doc.numPages, 40); p++) {
+    const page = await doc.getPage(p); const c = await page.getTextContent();
+    const parY = new Map();
+    for (const it of c.items) { if (!it.str || !it.str.trim()) continue; const y = Math.round(it.transform[5] / 3); if (!parY.has(y)) parY.set(y, []); parY.get(y).push(it); }
+    [...parY.entries()].sort((a, b) => b[0] - a[0]).forEach(([, its]) => lignes.push(its.sort((a, b) => a.transform[4] - b.transform[4]).map((i) => i.str).join(' ')));
+  }
+  return lignes;
+}
+function nettoyer(lignes) {
+  const vu = new Set();
+  return lignes.map((l) => l.replace(/\s+/g, ' ').replace(/^[\s•·\-–—*▪●○◦]+/, '').replace(/^\d{1,2}[.)]\s+/, '').trim())
+    .filter((l) => l.length >= 8 && l.length <= 220 && !/^(page\s*)?\d+(\s*\/\s*\d+)?$/i.test(l) && /[a-zà-ÿ]/i.test(l))
+    .filter((l) => { const k = l.toLowerCase(); if (vu.has(k)) return false; vu.add(k); return true; });
+}
+function importer(q) {
+  const f = fam(); const e = f.enfants.find((x) => x.id === q.get('e')) || enfantCourant();
+  const mats = Object.keys(MATIERES).filter((m) => MATIERES[m].cycles.includes(cycleDe(e.niveau).id));
+  const m = q.get('m') && mats.includes(q.get('m')) ? q.get('m') : (e.matieres[0] || mats[0]);
+  const tete = `<a class="retour" href="#/p/enfant">${ic('retour', 18)} ${esc(e.prenom)}</a><h1>Importer un document</h1>
+    <p class="muted">Pour ${esc(e.prenom)} (${esc(nomNiveau(e.niveau))}). L'app propose une ligne par objectif : vous relisez et vous gardez ce qui compte.</p>`;
+  if (importLignes) {
+    const n = importLignes.filter((l) => l.ok).length;
+    return tete + `<form class="carte" data-form="import-valider" data-e="${e.id}" style="max-width:820px">
+      <div class="entre"><h2>${importLignes.length} ligne${importLignes.length > 1 ? 's' : ''} trouvée${importLignes.length > 1 ? 's' : ''}</h2><span class="ligne"><button class="lien" type="button" data-act="import-tout" data-v="1">Tout cocher</button><button class="lien" type="button" data-act="import-tout" data-v="0">Tout décocher</button></span></div>
+      <label class="champ"><span>Matière de ces objectifs</span><select class="entree" name="matiere">${mats.map((x) => `<option value="${x}" ${x === m ? 'selected' : ''}>${esc(MATIERES[x].long)}</option>`).join('')}</select></label>
+      <div class="pile" style="gap:6px">${importLignes.map((l, i) => `<label class="ligne" style="flex-wrap:nowrap;align-items:flex-start;padding:8px 10px;border-radius:10px;background:${l.ok ? 'var(--fond)' : 'transparent'}"><input type="checkbox" name="ok" value="${i}" ${l.ok ? 'checked' : ''} style="width:20px;height:20px;margin-top:10px"><textarea class="entree" name="t${i}" rows="2" style="min-height:0;font-size:14px">${esc(l.t)}</textarea></label>`).join('')}</div>
+      <p class="small muted">Chaque ligne gardée devient un objectif avec un premier exercice « vérifier ensemble ». Vous pourrez ajouter des exercices dans chaque objectif.</p>
+      <div class="ligne"><button class="btn" type="submit">Ajouter les objectifs cochés</button><button class="btn blanc" type="button" data-act="import-annuler">Recommencer</button></div></form>`;
+  }
+  return tete + `<div class="g2" style="max-width:900px">
+    <form class="carte" data-form="import-pdf" data-e="${e.id}"><h2>Un PDF</h2><p class="small muted">Un document avec du texte (pas une photo scannée).</p>
+      <input class="entree" type="file" name="pdf" accept="application/pdf" required style="padding:10px;height:auto">
+      <div class="erreur" data-erreur hidden></div><button class="btn" type="submit">Lire le PDF</button></form>
+    <form class="carte" data-form="import-texte" data-e="${e.id}"><h2>Une liste collée</h2><p class="small muted">Un objectif par ligne, copié depuis un mail, un site ou un document.</p>
+      <textarea class="entree" name="texte" rows="6" required placeholder="Connaître les jours de la semaine&#10;Compter jusqu'à 20&#10;Écrire son prénom en attaché"></textarea>
+      <div class="erreur" data-erreur hidden></div><button class="btn" type="submit">Lire la liste</button></form></div>`;
 }
 
 function profil() {
@@ -287,6 +376,7 @@ function espaceParent(p, q) {
     case 'progres': return coque('progres', progres(q));
     case 'objectif': return coque('progres', detailObjectif(p[2]));
     case 'ajouter': return coque('progres', ajouterObjectif(q));
+    case 'importer': return coque('enfant', importer(q));
     case 'compte': return coque('compte', compte());
     case 'reglages': return coque('compte', reglagesParent());
     default: return coque('jour', aujourdhui());
@@ -378,6 +468,10 @@ function ficheEnfant() {
     ${puceEnfants()}
     <div class="g2"><div class="pile">
       <section class="carte"><h2>Niveau scolaire</h2><form class="ligne" data-form="niveau" style="flex-wrap:nowrap"><select class="entree" name="niveau">${optionsNiveaux(e.niveau)}</select><button class="btn petit" type="submit">Changer</button></form></section>
+      <section class="carte"><h2>Programme</h2>
+        <div class="seg" role="group" aria-label="Programme">${[['officiel', 'Programme officiel'], ['perso', 'Mes objectifs seulement']].map(([v, l]) => `<button type="button" data-act="programme" data-v="${v}" aria-pressed="${(e.programme || 'officiel') === v}">${l}</button>`).join('')}</div>
+        <p class="small muted">${(e.programme || 'officiel') === 'officiel' ? 'Les objectifs officiels de son niveau, plus ceux que vous ajoutez.' : 'Seulement les objectifs que vous avez ajoutés ou importés.'}</p>
+        <div class="ligne"><a class="btn blanc petit" href="#/p/ajouter?m=${e.matieres[0] || ''}">${ic('plus', 18)} Ajouter un objectif</a><a class="btn blanc petit" href="#/p/importer?e=${e.id}">Importer un document</a></div></section>
       <section class="carte"><h2>Matières suivies</h2><form class="pile" data-form="matieres" style="gap:8px">${possibles.map((m) => `<label class="ligne" style="font-size:15px"><input type="checkbox" name="m" value="${m}" ${e.matieres.includes(m) ? 'checked' : ''} style="width:20px;height:20px"><i class="point" style="background:${MATIERES[m].couleur}"></i>${esc(MATIERES[m].long)}</label>`).join('')}<button class="btn blanc petit" type="submit" style="align-self:flex-start">Enregistrer la liste</button></form></section>
       <section class="carte" style="background:var(--jaune-d);border-color:var(--jaune-d)"><form class="pile" data-form="axe"><label class="champ"><span style="color:var(--jaune-t)">Axe de travail</span><textarea class="entree" name="axe">${esc(sv.axe)}</textarea></label><label class="champ"><span style="color:var(--jaune-t)">Remarques</span><textarea class="entree" name="remarques">${esc(sv.remarques)}</textarea></label><button class="btn blanc petit" type="submit" style="align-self:flex-start">Enregistrer</button></form></section>
     </div>
@@ -421,7 +515,8 @@ function detailObjectif(oid) {
       <a class="btn gros plein" href="#/p/faire/${o.id}">${st === 'valide' ? 'Refaire cet objectif' : 'Faire cet objectif ensemble'}</a>
       <button class="btn blanc plein" type="button" data-act="choisir-epreuve" data-o="${o.id}">${sv.choix === o.id && f.preferences.epreuve === 'choix' ? '✓ C\'est l\'épreuve du jour' : 'Choisir comme épreuve du jour'}</button>
       <button class="btn blanc plein" type="button" data-act="masquer" data-o="${o.id}">${st === 'masque' ? 'Afficher de nouveau pour ' + esc(e.prenom) : 'Masquer pour ' + esc(e.prenom)}</button>
-      ${o.officiel ? '' : `<button class="lien" type="button" data-act="suppr-perso" data-o="${o.id}" style="color:var(--rouge-t)">Supprimer cet objectif</button>`}
+      ${o.officiel ? '' : `<form class="carte" data-form="exo" data-o="${o.id}"><label class="champ"><span>Ajouter un exercice</span><textarea class="entree" name="t" rows="2" required placeholder="ex. Il récite les jours dans l'ordre."></textarea></label><button class="btn blanc petit" type="submit">Ajouter</button></form>
+      <button class="lien" type="button" data-act="suppr-perso" data-o="${o.id}" style="color:var(--rouge-t)">Supprimer cet objectif</button>`}
     </div></div>`;
 }
 
@@ -557,15 +652,18 @@ const ACT = {
   copier(el) { copier(el.dataset.t); },
   'pref-epreuve'(el) { const f = fam(); D.majFamille(f.id, { preferences: { ...f.preferences, epreuve: el.dataset.v } }); rendre(); },
   'pref-jour'(el) { const f = fam(); const j = Number(el.dataset.j); const js = f.preferences.jours.includes(j) ? f.preferences.jours.filter((x) => x !== j) : f.preferences.jours.concat(j); D.majFamille(f.id, { preferences: { ...f.preferences, jours: js } }); rendre(); },
+  'inst-retirer'(el) { D.retirerEnfant(fam().id, el.dataset.id); rendre(); },
+  programme(el) { const e = enfantCourant(); D.majEnfant(fam().id, e.id, { programme: el.dataset.v }); rendre(); },
+  'import-tout'(el) { importLignes.forEach((l) => { l.ok = el.dataset.v === '1'; }); rendre(); },
+  'import-annuler'() { importLignes = null; rendre(); },
   'retirer-spect'(el) { D.retirerSpectateur(fam().id, el.dataset.c); rendre(); }
 };
 
 const FORMS = {
   inscription(fd, form) {
     const d = Object.fromEntries(fd); d.id = (d.id || '').trim().toLowerCase(); d.parrain = (d.parrain || '').trim().toLowerCase();
-    const manque = ['prenom', 'nom', 'tel', 'gmail', 'id', 'mdp', 'enfant'].filter((k) => !String(d[k] || '').trim());
+    const manque = ['prenom', 'nom', 'tel', 'gmail', 'id', 'mdp'].filter((k) => !String(d[k] || '').trim());
     if (manque.length) throw new Error('Remplissez tous les champs.');
-    if (!/^[0-9]{4}$/.test(d.pin || '')) throw new Error('Le code parent doit faire 4 chiffres.');
     if (d.parrain && !D.famille(d.parrain)) throw new Error('Ce code de parrainage n\'existe pas. Laissez-le vide ou corrigez-le.');
     const f = D.inscrire(d);
     D.ouvrirSession({ fid: f.id, profil: null });
@@ -575,7 +673,7 @@ const FORMS = {
     const f = D.connecter(fd.get('id'), fd.get('mdp'));
     if (!f) throw new Error('Identifiant ou mot de passe incorrect.');
     D.ouvrirSession({ fid: f.id, profil: null });
-    aller(D.acces(f.id).actif ? '#/profil' : '#/cle');
+    aller(!D.acces(f.id).actif ? '#/cle' : f.installe ? '#/profil' : '#/installation');
   },
   cle(fd) { const k = D.activerCle(fam().id, fd.get('cle')); aller('#/cle?ok=' + encodeURIComponent(k.code)); },
   niveau(fd) { const e = enfantCourant(); const n = fd.get('niveau'); D.majEnfant(fam().id, e.id, { niveau: n, matieres: matieresDuNiveau(n) }); toast('Niveau changé'); rendre(); },
@@ -587,6 +685,39 @@ const FORMS = {
     const id = D.ajouterObjectifPerso(enfantCourant(), { matiere: fd.get('matiere'), titre: fd.get('titre'), exos });
     aller('#/p/objectif/' + id);
   },
+  'inst-pin'(fd) { const p = String(fd.get('pin') || ''); if (!/^[0-9]{4}$/.test(p)) throw new Error('Le code doit faire exactement 4 chiffres.'); D.majFamille(fam().id, { pin: p }); aller('#/installation?etape=2'); },
+  'inst-enfant'(fd) { const f = fam(); const r = D.reglages(); const p = String(fd.get('prenom') || '').trim(); if (!p) throw new Error('Indiquez le prénom.'); if (r.enfantsMax && f.enfants.length >= r.enfantsMax) throw new Error('Nombre maximum d\'enfants atteint.'); D.ajouterEnfant(f.id, p, fd.get('niveau')); rendre(); },
+  'inst-programme'(fd) {
+    const f = fam(); let aImporter = null;
+    for (const e of f.enfants) {
+      const choix = fd.get('prog-' + e.id) || 'officiel'; const mats = fd.getAll('mat-' + e.id);
+      D.majEnfant(f.id, e.id, { programme: choix === 'officiel' ? 'officiel' : 'perso', matieres: mats.length ? mats : matieresDuNiveau(e.niveau) });
+      if (choix === 'import' && !aImporter) aImporter = e.id;
+    }
+    D.majFamille(f.id, { installe: true });
+    if (aImporter) { majSession({ profil: 'parent', eid: aImporter }); importLignes = null; aller('#/p/importer?e=' + aImporter); }
+    else aller('#/profil');
+  },
+  async 'import-pdf'(fd, form) {
+    const fichier = fd.get('pdf'); if (!fichier || !fichier.size) throw new Error('Choisissez un fichier PDF.');
+    const bt = form.querySelector('button[type=submit]'); bt.disabled = true; bt.textContent = 'Lecture en cours…';
+    try {
+      const l = nettoyer(await lignesDuPdf(fichier));
+      if (!l.length) throw new Error('Aucun texte trouvé. Si c\'est une photo scannée, collez plutôt la liste.');
+      importLignes = l.slice(0, 150).map((t) => ({ t, ok: t.length <= 160 })); rendre();
+    } catch (err) { bt.disabled = false; bt.textContent = 'Lire le PDF'; throw err; }
+  },
+  'import-texte'(fd) { const l = nettoyer(String(fd.get('texte') || '').split('\n')); if (!l.length) throw new Error('Aucune ligne utilisable (8 caractères minimum).'); importLignes = l.map((t) => ({ t, ok: true })); rendre(); },
+  'import-valider'(fd, form) {
+    const f = fam(); const e = f.enfants.find((x) => x.id === form.dataset.e); const m = fd.get('matiere');
+    const garder = fd.getAll('ok').map(Number).map((i) => String(fd.get('t' + i) || '').trim()).filter(Boolean);
+    if (!garder.length) throw new Error('Cochez au moins une ligne.');
+    if (!e.matieres.includes(m)) D.majEnfant(f.id, e.id, { matieres: e.matieres.concat(m) });
+    for (const t of garder) D.ajouterObjectifPerso(e, { matiere: m, titre: t, theme: 'Importé', exos: ['Vérifiez ensemble : ' + t] });
+    importLignes = null; majSession({ eid: e.id }); toast(garder.length + ' objectif' + (garder.length > 1 ? 's ajoutés' : ' ajouté'));
+    aller('#/p/progres?m=' + m);
+  },
+  exo(fd, form) { D.ajouterExercice(enfantCourant().id, form.dataset.o, String(fd.get('t') || '').trim()); toast('Exercice ajouté'); rendre(); },
   enfant(fd) { const f = fam(); const r = D.reglages(); if (r.enfantsMax && f.enfants.length >= r.enfantsMax) throw new Error('Nombre maximum d\'enfants atteint.'); D.ajouterEnfant(f.id, fd.get('prenom'), fd.get('niveau')); toast('Enfant ajouté'); rendre(); },
   pin(fd) { const p = fd.get('pin'); if (!/^[0-9]{4}$/.test(p)) throw new Error('4 chiffres.'); D.majFamille(fam().id, { pin: p }); toast('Code parent changé'); rendre(); },
   spect(fd) { D.ajouterSpectateur(fam().id, fd.get('nom')); toast('Lien créé'); rendre(); }
@@ -600,10 +731,12 @@ document.addEventListener('submit', (ev) => {
   const form = ev.target.closest('[data-form]'); if (!form) return;
   ev.preventDefault();
   const er = form.querySelector('[data-erreur]'); if (er) er.hidden = true;
-  try { FORMS[form.dataset.form](new FormData(form), form); }
-  catch (err) { if (er) { er.textContent = err.message; er.hidden = false; } else toast(err.message); }
+  const montrer = (err) => { if (er) { er.textContent = err.message; er.hidden = false; } else toast(err.message); };
+  try { const r = FORMS[form.dataset.form](new FormData(form), form); if (r && r.catch) r.catch(montrer); }
+  catch (err) { montrer(err); }
 });
 document.addEventListener('change', (ev) => {
+  if (importLignes && ev.target.name === 'ok') { importLignes[Number(ev.target.value)].ok = ev.target.checked; ev.target.closest('label').style.background = ev.target.checked ? 'var(--fond)' : 'transparent'; }
   if (ev.target.dataset.change === 'heure') { const f = fam(); D.majFamille(f.id, { preferences: { ...f.preferences, heure: ev.target.value } }); toast('Rendez-vous enregistré'); }
 });
 document.addEventListener('input', (ev) => {

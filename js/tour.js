@@ -98,7 +98,7 @@ function ficheFamille(id) {
         <p class="small muted">En vrai : gardé chiffré dans la tour. Démo : c'est le mot de passe de connexion de la démo.</p>
         <div class="bandeau ${f.drive ? 'vert' : 'orange'}" style="padding:12px 14px"><span><strong>${f.drive ? '✓ Google Drive connecté' : 'Google Drive non connecté'}</strong><br><span class="small">${f.drive ? 'La sauvegarde de la famille va sur son Drive.' : 'Connectez-vous avec ce Gmail, puis autorisez l\'app.'}</span></span>
           <button class="btn blanc petit" type="button" data-act="drive" data-id="${f.id}">${f.drive ? 'Déconnecter' : 'Connecter le Drive'}</button></div></section>
-      <section class="carte"><h2>Enfants</h2>${f.enfants.map((e) => `<div class="kv"><span>${esc(e.prenom)}</span><span class="muted">${esc(nomNiveau(e.niveau))}</span></div>`).join('')}</section>
+      <section class="carte"><h2>Enfants</h2>${f.enfants.length ? f.enfants.map((e) => `<div class="kv"><span>${esc(e.prenom)}</span><span class="muted">${esc(nomNiveau(e.niveau))} · ${e.programme === 'perso' ? 'objectifs perso' : 'programme officiel'}</span></div>`).join('') : '<p class="muted small">Pas encore d\'enfant : la famille les ajoute à la première installation, après sa clé.</p>'}</section>
     </div><div class="pile">
       <section class="carte"><div class="entre"><h2>Clés</h2><a class="lien" href="#/cles?famille=${f.id}">Nouvelle clé</a></div>
         ${a.jusqu ? `<div class="kv"><span class="muted">Accès</span><span>${D.dateCourte(a.debut)} → ${D.dateCourte(a.jusqu)}</span></div>` : ''}

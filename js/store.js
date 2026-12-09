@@ -3,7 +3,7 @@
 // Seul ce fichier lit et écrit les données.
 import { OBJECTIFS, matieresDuNiveau } from './programme.js';
 
-const CLE = 'eam-demo-v1';
+const CLE = 'eam-demo-v2';
 const CLE_SESSION = 'eam-session-v1';
 const CLE_TOUR = 'eam-tour-v1';
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -35,7 +35,7 @@ let etat = null;
 function lire() {
   if (etat) return etat;
   try { etat = JSON.parse(localStorage.getItem(CLE) || 'null'); } catch { etat = null; }
-  if (!etat || etat.v !== 1) { etat = graine(); ecrire(); }
+  if (!etat || etat.v !== 2) { etat = graine(); ecrire(); }
   return etat;
 }
 function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch {} }
@@ -57,9 +57,9 @@ function graine() {
     seuil: 2, recompenseMois: 12, maxParPeriode: 1, decoupage: 'scolaire', validationManuelle: true, affiliationActive: true,
     prefixe: 'EAM', dureeDefaut: 'scolaire', grace: 0, enfantsMax: 0 };
   const fam = (id, prenom, nom, parrain, enfants, cree) => ({ id, prenom, nom, tel: '06 12 34 56 7' + id.length, gmail: 'famille.' + nom.toLowerCase() + '.ecole@gmail.com',
-    mdp: 'demo', pin: '1234', parrain, creeLe: cree, premiereActivation: null, drive: true, enfants, spectateurs: [],
+    mdp: 'demo', pin: '1234', parrain, creeLe: cree, premiereActivation: null, drive: true, installe: true, enfants, spectateurs: [],
     preferences: { epreuve: 'hasard', heure: '18:00', jours: [1, 2, 3, 4, 5] } });
-  const enf = (id, prenom, niveau) => ({ id, prenom, niveau, matieres: matieresDuNiveau(niveau) });
+  const enf = (id, prenom, niveau) => ({ id, prenom, niveau, programme: 'officiel', matieres: matieresDuNiveau(niveau) });
   const familles = [
     fam('karim', 'Karim', 'Benali', '', [enf('adam', 'Adam', 'PS'), enf('lina', 'Lina', 'CP')], ajouterJours(t, -120)),
     fam('sarah', 'Sarah', 'Haddad', 'karim', [enf('yanis', 'Yanis', 'GS')], ajouterJours(t, -90)),
@@ -98,7 +98,7 @@ function graine() {
     { le: ajouterJours(t, -5), objectif: 'p-ps-1', ok: 1, non: 0 },
     { le: ajouterJours(t, -7), objectif: 'l-ps-1', ok: 3, non: 0 }
   ];
-  return { v: 1, reglages: r, familles, cles, reclamations: [], suivis };
+  return { v: 2, reglages: r, familles, cles, reclamations: [], suivis };
 }
 function suiviVide() { return { axe: '', remarques: '', exos: {}, aVerifier: [], sessions: [], etoiles: 0, masques: [], perso: [], choix: null }; }
 
@@ -110,18 +110,19 @@ export function inscrire(d) {
   const s = lire();
   if (!identifiantLibre(d.id)) throw new Error('Cet identifiant est déjà pris ou contient des caractères non permis (lettres minuscules, chiffres, tirets).');
   const parrain = d.parrain && famille(d.parrain) && d.parrain !== d.id && s.reglages.affiliationActive ? d.parrain : '';
-  const e = { id: 'e' + Date.now().toString(36), prenom: d.enfant, niveau: d.niveau, matieres: matieresDuNiveau(d.niveau) };
-  const f = { id: d.id, prenom: d.prenom, nom: d.nom, tel: d.tel, gmail: d.gmail, mdp: d.mdp, pin: d.pin || '1234', parrain, creeLe: jour(),
-    premiereActivation: null, drive: false, enfants: [e], spectateurs: [], preferences: { epreuve: 'hasard', heure: '18:00', jours: [1, 2, 3, 4, 5] } };
-  s.familles.push(f); s.suivis[e.id] = suiviVide(); ecrire();
+  // Inscription : le parent seulement. Le code parent et les enfants se règlent à la première installation.
+  const f = { id: d.id, prenom: d.prenom, nom: d.nom, tel: d.tel, gmail: d.gmail, mdp: d.mdp, pin: '', parrain, creeLe: jour(),
+    premiereActivation: null, drive: false, installe: false, enfants: [], spectateurs: [], preferences: { epreuve: 'hasard', heure: '18:00', jours: [1, 2, 3, 4, 5] } };
+  s.familles.push(f); ecrire();
   return f;
 }
 export function connecter(id, mdp) { const f = famille((id || '').trim().toLowerCase()); return f && f.mdp === mdp ? f : null; }
 export function majFamille(id, champs) { const f = famille(id); if (f) { Object.assign(f, champs); ecrire(); } return f; }
-export function ajouterEnfant(fid, prenom, niveau) {
-  const f = famille(fid); const e = { id: 'e' + Date.now().toString(36), prenom, niveau, matieres: matieresDuNiveau(niveau) };
+export function ajouterEnfant(fid, prenom, niveau, programme = 'officiel') {
+  const f = famille(fid); const e = { id: 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), prenom, niveau, programme, matieres: matieresDuNiveau(niveau) };
   f.enfants.push(e); lire().suivis[e.id] = suiviVide(); ecrire(); return e;
 }
+export function retirerEnfant(fid, eid) { const f = famille(fid); f.enfants = f.enfants.filter((e) => e.id !== eid); delete lire().suivis[eid]; ecrire(); }
 export function majEnfant(fid, eid, champs) { const e = famille(fid).enfants.find((x) => x.id === eid); Object.assign(e, champs); ecrire(); return e; }
 export function ajouterSpectateur(fid, nom) {
   const f = famille(fid); const c = (nom || 'invite').toLowerCase().normalize('NFD').replace(/[^a-z]/g, '').slice(0, 8) + '-' + Math.random().toString(36).slice(2, 6);
@@ -220,7 +221,8 @@ export const reclamations = () => lire().reclamations;
 export const suivi = (eid) => { const s = lire(); if (!s.suivis[eid]) { s.suivis[eid] = suiviVide(); ecrire(); } return s.suivis[eid]; };
 export function objectifsDe(enfant) {
   const sv = suivi(enfant.id);
-  return OBJECTIFS.concat(sv.perso).filter((o) => o.niveau === enfant.niveau && enfant.matieres.includes(o.matiere));
+  const base = enfant.programme === 'perso' ? [] : OBJECTIFS;
+  return base.concat(sv.perso).filter((o) => o.niveau === enfant.niveau && enfant.matieres.includes(o.matiere));
 }
 export function objectif(enfant, oid) { return OBJECTIFS.concat(suivi(enfant.id).perso).find((o) => o.id === oid) || null; }
 export function statut(enfant, o) {
@@ -263,6 +265,10 @@ export function ajouterObjectifPerso(enfant, { matiere, titre, theme, exos }) {
   const id = 'perso-' + Date.now().toString(36);
   suivi(enfant.id).perso.push({ id, matiere, niveau: enfant.niveau, theme: theme || 'Ajouté par vous', titre, officiel: false, exos: exos.map((t, i) => ({ id: id + '-e' + (i + 1), t })) });
   ecrire(); return id;
+}
+export function ajouterExercice(eid, oid, t) {
+  const o = suivi(eid).perso.find((x) => x.id === oid); if (!o || !t) return;
+  o.exos.push({ id: oid + '-e' + (o.exos.length + 1) + Math.random().toString(36).slice(2, 4), t }); ecrire();
 }
 export function supprimerObjectifPerso(eid, oid) { const sv = suivi(eid); sv.perso = sv.perso.filter((o) => o.id !== oid); ecrire(); }
 
