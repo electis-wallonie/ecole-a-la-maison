@@ -1,0 +1,275 @@
+// Couche de données de la DÉMO : tout est gardé dans le navigateur (localStorage).
+// En production, ces mêmes fonctions parleront au serveur (tour) et au Google Drive de chaque famille.
+// Seul ce fichier lit et écrit les données.
+import { OBJECTIFS, matieresDuNiveau } from './programme.js';
+
+const CLE = 'eam-demo-v1';
+const CLE_SESSION = 'eam-session-v1';
+const CLE_TOUR = 'eam-tour-v1';
+const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+// ---------- dates ----------
+export const jour = (d = new Date()) => new Date(d).toISOString().slice(0, 10);
+export const ajouterJours = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return jour(d); };
+export const ajouterMois = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setMonth(d.getMonth() + n); d.setDate(d.getDate() - 1); return jour(d); };
+export const ecart = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const MOIS_C = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+export function dateLongue(iso) { if (!iso) return '—'; const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return (d === 1 ? '1er' : d) + ' ' + MOIS[m - 1] + ' ' + y; }
+export function dateCourte(iso) { if (!iso) return '—'; const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return d + ' ' + MOIS_C[m - 1] + ' ' + y; }
+
+// ---------- année de parrainage ----------
+export function anneeScolaire(iso = jour()) {
+  const [y, m] = iso.split('-').map(Number);
+  const debut = m >= 9 ? y : y - 1;
+  return { debut: debut + '-09-01', fin: (debut + 1) + '-08-31', nom: debut + '-' + (debut + 1) };
+}
+export function periode(reglages, iso = jour()) {
+  if (reglages.decoupage === 'civile') { const y = iso.slice(0, 4); return { debut: y + '-01-01', fin: y + '-12-31', nom: y }; }
+  if (reglages.decoupage === 'glissante') return { debut: ajouterJours(iso, -364), fin: iso, nom: '12 derniers mois' };
+  return anneeScolaire(iso);
+}
+
+// ---------- état ----------
+let etat = null;
+function lire() {
+  if (etat) return etat;
+  try { etat = JSON.parse(localStorage.getItem(CLE) || 'null'); } catch { etat = null; }
+  if (!etat || etat.v !== 1) { etat = graine(); ecrire(); }
+  return etat;
+}
+function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch {} }
+export function toutEffacer() {
+  try { localStorage.removeItem(CLE); localStorage.removeItem(CLE_SESSION); localStorage.removeItem(CLE_TOUR); } catch {}
+  etat = null; lire();
+}
+export const donnees = () => lire();
+export function recharger() { etat = null; }
+export const reglages = () => lire().reglages;
+export function majReglages(r) { Object.assign(lire().reglages, r); ecrire(); }
+
+// ---------- graine de démo ----------
+function code(prefixe) { let s = prefixe; for (let b = 0; b < 3; b++) { s += '-'; for (let i = 0; i < 4; i++) s += ALPHA[Math.floor(Math.random() * ALPHA.length)]; } return s; }
+function graine() {
+  const a = anneeScolaire();
+  const t = jour();
+  const r = { nomApp: 'École à la maison', prix: '29 €', prixDetail: 'par an, pour toute la famille', whatsapp: '33600000000',
+    seuil: 2, recompenseMois: 12, maxParPeriode: 1, decoupage: 'scolaire', validationManuelle: true, affiliationActive: true,
+    prefixe: 'EAM', dureeDefaut: 'scolaire', grace: 0, enfantsMax: 0 };
+  const fam = (id, prenom, nom, parrain, enfants, cree) => ({ id, prenom, nom, tel: '06 12 34 56 7' + id.length, gmail: 'famille.' + nom.toLowerCase() + '.ecole@gmail.com',
+    mdp: 'demo', pin: '1234', parrain, creeLe: cree, premiereActivation: null, drive: true, enfants, spectateurs: [],
+    preferences: { epreuve: 'hasard', heure: '18:00', jours: [1, 2, 3, 4, 5] } });
+  const enf = (id, prenom, niveau) => ({ id, prenom, niveau, matieres: matieresDuNiveau(niveau) });
+  const familles = [
+    fam('karim', 'Karim', 'Benali', '', [enf('adam', 'Adam', 'PS'), enf('lina', 'Lina', 'CP')], ajouterJours(t, -120)),
+    fam('sarah', 'Sarah', 'Haddad', 'karim', [enf('yanis', 'Yanis', 'GS')], ajouterJours(t, -90)),
+    fam('nadia', 'Nadia', 'Ferhat', 'sarah', [enf('ines', 'Inès', 'MS')], ajouterJours(t, -40)),
+    fam('mehdi', 'Mehdi', 'Saadi', 'sarah', [enf('yasmine', 'Yasmine', 'CP')], ajouterJours(t, -20)),
+    fam('omar', 'Omar', 'Kaci', '', [enf('rayan', 'Rayan', 'MS')], ajouterJours(t, -80))
+  ];
+  familles.find((f) => f.id === 'omar').drive = false;
+  familles.find((f) => f.id === 'karim').spectateurs = [{ nom: 'Mamie', code: 'mamie-k7p2' }];
+  const cles = [];
+  const cle = (famille, du, au, prix, active, origine = 'achat') => {
+    const k = { code: code(r.prefixe), du, au, prix, note: '', famille, origine, creeLe: ajouterJours(du, -1), utiliseeLe: active, revoquee: false };
+    cles.push(k); return k;
+  };
+  cle('karim', a.debut, a.fin, '29 €', ajouterJours(t, -100));
+  cle('sarah', a.debut, a.fin, '29 €', ajouterJours(t, -85));
+  cle('nadia', ajouterJours(t, -35), a.fin, '29 €', ajouterJours(t, -35));
+  cle('mehdi', ajouterJours(t, -15), a.fin, '29 €', ajouterJours(t, -15));
+  cle('omar', ajouterJours(t, -75), ajouterJours(t, 12), '10 €', ajouterJours(t, -75));
+  cle('', a.debut, a.fin, '29 €', null);
+  for (const f of familles) { const k = cles.find((c) => c.famille === f.id && c.utiliseeLe); if (k) f.premiereActivation = k.utiliseeLe; }
+  // suivi de démo pour Adam
+  const suivis = {};
+  for (const f of familles) for (const e of f.enfants) suivis[e.id] = suiviVide();
+  const adam = suivis.adam;
+  adam.axe = 'Bien articuler les sons proches (t/k, f/s).';
+  adam.remarques = 'Plus concentré le soir que le matin.';
+  for (const ex of OBJECTIFS.find((o) => o.id === 'l-ps-1').exos) adam.exos[ex.id] = { etat: 'ok', le: ajouterJours(t, -7) };
+  for (const ex of OBJECTIFS.find((o) => o.id === 'p-ps-1').exos) adam.exos[ex.id] = { etat: 'ok', le: ajouterJours(t, -5) };
+  adam.exos['l-ps-3-e1'] = { etat: 'ok', le: ajouterJours(t, -3) };
+  adam.exos['l-ps-4-e1'] = { etat: 'non', le: ajouterJours(t, -2) };
+  adam.etoiles = 9;
+  adam.sessions = [
+    { le: ajouterJours(t, -2), objectif: 'l-ps-4', ok: 0, non: 1 },
+    { le: ajouterJours(t, -3), objectif: 'l-ps-3', ok: 1, non: 0 },
+    { le: ajouterJours(t, -5), objectif: 'p-ps-1', ok: 1, non: 0 },
+    { le: ajouterJours(t, -7), objectif: 'l-ps-1', ok: 3, non: 0 }
+  ];
+  return { v: 1, reglages: r, familles, cles, reclamations: [], suivis };
+}
+function suiviVide() { return { axe: '', remarques: '', exos: {}, aVerifier: [], sessions: [], etoiles: 0, masques: [], perso: [], choix: null }; }
+
+// ---------- familles ----------
+export const familles = () => lire().familles;
+export const famille = (id) => lire().familles.find((f) => f.id === id) || null;
+export function identifiantLibre(id) { return !!id && /^[a-z0-9-]{2,30}$/.test(id) && !famille(id); }
+export function inscrire(d) {
+  const s = lire();
+  if (!identifiantLibre(d.id)) throw new Error('Cet identifiant est déjà pris ou contient des caractères non permis (lettres minuscules, chiffres, tirets).');
+  const parrain = d.parrain && famille(d.parrain) && d.parrain !== d.id && s.reglages.affiliationActive ? d.parrain : '';
+  const e = { id: 'e' + Date.now().toString(36), prenom: d.enfant, niveau: d.niveau, matieres: matieresDuNiveau(d.niveau) };
+  const f = { id: d.id, prenom: d.prenom, nom: d.nom, tel: d.tel, gmail: d.gmail, mdp: d.mdp, pin: d.pin || '1234', parrain, creeLe: jour(),
+    premiereActivation: null, drive: false, enfants: [e], spectateurs: [], preferences: { epreuve: 'hasard', heure: '18:00', jours: [1, 2, 3, 4, 5] } };
+  s.familles.push(f); s.suivis[e.id] = suiviVide(); ecrire();
+  return f;
+}
+export function connecter(id, mdp) { const f = famille((id || '').trim().toLowerCase()); return f && f.mdp === mdp ? f : null; }
+export function majFamille(id, champs) { const f = famille(id); if (f) { Object.assign(f, champs); ecrire(); } return f; }
+export function ajouterEnfant(fid, prenom, niveau) {
+  const f = famille(fid); const e = { id: 'e' + Date.now().toString(36), prenom, niveau, matieres: matieresDuNiveau(niveau) };
+  f.enfants.push(e); lire().suivis[e.id] = suiviVide(); ecrire(); return e;
+}
+export function majEnfant(fid, eid, champs) { const e = famille(fid).enfants.find((x) => x.id === eid); Object.assign(e, champs); ecrire(); return e; }
+export function ajouterSpectateur(fid, nom) {
+  const f = famille(fid); const c = (nom || 'invite').toLowerCase().normalize('NFD').replace(/[^a-z]/g, '').slice(0, 8) + '-' + Math.random().toString(36).slice(2, 6);
+  f.spectateurs.push({ nom, code: c }); ecrire(); return c;
+}
+export function retirerSpectateur(fid, c) { const f = famille(fid); f.spectateurs = f.spectateurs.filter((s) => s.code !== c); ecrire(); }
+export function familleDuSpectateur(c) { return lire().familles.find((f) => f.spectateurs.some((s) => s.code === c)) || null; }
+
+// ---------- clés ----------
+export const cles = () => lire().cles;
+export const clesDe = (fid) => lire().cles.filter((k) => k.famille === fid);
+export function genererCles({ du, au, prix, nombre = 1, famille: fid = '', note = '' }) {
+  const s = lire(); const out = [];
+  for (let i = 0; i < Math.max(1, Math.min(50, Number(nombre) || 1)); i++) {
+    const k = { code: code(s.reglages.prefixe || 'EAM'), du, au, prix: prix || '', note, famille: fid, origine: 'achat', creeLe: jour(), utiliseeLe: null, revoquee: false };
+    s.cles.unshift(k); out.push(k);
+  }
+  ecrire(); return out;
+}
+export function revoquer(c) { const k = lire().cles.find((x) => x.code === c); if (k) { k.revoquee = true; ecrire(); } }
+export function etatCle(k, t = jour()) {
+  if (k.revoquee) return 'revoquee';
+  if (!k.utiliseeLe) return 'libre';
+  if (t > k.au) return 'expiree';
+  if (t < k.du) return 'a-venir';
+  return 'en-cours';
+}
+export function acces(fid, t = jour()) {
+  const r = reglages();
+  const ks = clesDe(fid).filter((k) => k.utiliseeLe && !k.revoquee);
+  if (!ks.length) return { actif: false, jamais: true, jusqu: null, jours: 0 };
+  const debut = ks.map((k) => k.du).sort()[0];
+  const fin = ks.map((k) => k.au).sort().slice(-1)[0];
+  const finGrace = ajouterJours(fin, Number(r.grace) || 0);
+  const actif = t >= debut && t <= finGrace;
+  const total = Math.max(1, ecart(debut, fin));
+  return { actif, jamais: false, debut, jusqu: fin, jours: Math.max(0, ecart(t, fin)), part: Math.max(0, Math.min(1, ecart(t, fin) / total)), bientot: actif && ecart(t, fin) <= 15 };
+}
+export function activerCle(fid, saisie) {
+  const s = lire(); const c = (saisie || '').trim().toUpperCase().replace(/\s+/g, '');
+  const k = s.cles.find((x) => x.code === c);
+  if (!k) throw new Error('Cette clé n\'existe pas. Vérifiez chaque caractère.');
+  if (k.revoquee) throw new Error('Cette clé a été annulée.');
+  if (k.utiliseeLe) throw new Error('Cette clé a déjà été utilisée.');
+  if (k.famille && k.famille !== fid) throw new Error('Cette clé est réservée à une autre famille.');
+  k.famille = fid; k.utiliseeLe = jour();
+  const f = famille(fid);
+  // C'est la première clé achetée activée qui fait compter le filleul pour son parrain.
+  if (!f.premiereActivation && k.origine === 'achat') f.premiereActivation = jour();
+  ecrire(); return k;
+}
+
+// ---------- parrainage ----------
+export function filleuls(pid) {
+  const r = reglages(); const p = periode(r);
+  const utilises = new Set(lire().reclamations.filter((x) => x.parrain === pid && x.etat !== 'refusee').flatMap((x) => x.filleuls));
+  return lire().familles.filter((f) => f.parrain === pid).map((f) => ({
+    id: f.id, nom: f.prenom + ' ' + f.nom, prenom: f.prenom,
+    etat: !f.premiereActivation ? 'attente' : (f.premiereActivation >= p.debut && f.premiereActivation <= p.fin ? 'valide' : 'ancien'),
+    le: f.premiereActivation, utilise: utilises.has(f.id)
+  }));
+}
+export function parrainage(pid) {
+  const r = reglages(); const p = periode(r);
+  const fs = filleuls(pid);
+  const valides = fs.filter((f) => f.etat === 'valide');
+  const disponibles = valides.filter((f) => !f.utilise);
+  const recl = lire().reclamations.filter((x) => x.parrain === pid && x.periode === p.nom && x.etat !== 'refusee');
+  const max = Number(r.maxParPeriode) || 0;
+  const plafond = max > 0 && recl.length >= max;
+  const enCours = recl.find((x) => x.etat === 'demandee');
+  return { seuil: Number(r.seuil) || 1, recompenseMois: Number(r.recompenseMois) || 12, periode: p, filleuls: fs, valides, disponibles,
+    attente: fs.filter((f) => f.etat === 'attente'), peutReclamer: r.affiliationActive && !plafond && !enCours && disponibles.length >= (Number(r.seuil) || 1),
+    enCours, plafond, reclamations: lire().reclamations.filter((x) => x.parrain === pid) };
+}
+export function reclamer(pid) {
+  const s = lire(); const pr = parrainage(pid);
+  if (!pr.peutReclamer) throw new Error('Pas encore assez de nouveaux filleuls validés.');
+  const x = { id: 'r' + Date.now().toString(36), parrain: pid, periode: pr.periode.nom, filleuls: pr.disponibles.slice(0, pr.seuil).map((f) => f.id), etat: 'demandee', le: jour(), cle: '' };
+  s.reclamations.unshift(x); ecrire();
+  if (!s.reglages.validationManuelle) accorder(x.id);
+  return x;
+}
+export function accorder(rid) {
+  const s = lire(); const x = s.reclamations.find((y) => y.id === rid); if (!x || x.etat !== 'demandee') return;
+  const a = acces(x.parrain);
+  const du = a.jusqu && a.jusqu >= jour() ? ajouterJours(a.jusqu, 1) : jour();
+  const k = { code: code(s.reglages.prefixe || 'EAM'), du, au: ajouterMois(du, Number(s.reglages.recompenseMois) || 12), prix: 'offert', note: 'Parrainage ' + x.periode,
+    famille: x.parrain, origine: 'parrainage', creeLe: jour(), utiliseeLe: jour(), revoquee: false };
+  s.cles.unshift(k); x.etat = 'accordee'; x.cle = k.code; x.accordeeLe = jour(); ecrire();
+}
+export function refuser(rid) { const x = lire().reclamations.find((y) => y.id === rid); if (x) { x.etat = 'refusee'; ecrire(); } }
+export const reclamations = () => lire().reclamations;
+
+// ---------- suivi pédagogique ----------
+export const suivi = (eid) => { const s = lire(); if (!s.suivis[eid]) { s.suivis[eid] = suiviVide(); ecrire(); } return s.suivis[eid]; };
+export function objectifsDe(enfant) {
+  const sv = suivi(enfant.id);
+  return OBJECTIFS.concat(sv.perso).filter((o) => o.niveau === enfant.niveau && enfant.matieres.includes(o.matiere));
+}
+export function objectif(enfant, oid) { return OBJECTIFS.concat(suivi(enfant.id).perso).find((o) => o.id === oid) || null; }
+export function statut(enfant, o) {
+  const sv = suivi(enfant.id);
+  if (sv.masques.includes(o.id)) return 'masque';
+  const e = o.exos.map((x) => sv.exos[x.id]?.etat);
+  if (e.length && e.every((x) => x === 'ok')) return 'valide';
+  const essais = sv.sessions.filter((x) => x.objectif === o.id && x.non > 0).length;
+  if (essais >= 1 && e.some((x) => x === 'non')) return 'retravailler';
+  if (e.some((x) => x === 'ok')) return 'encours';
+  return 'afaire';
+}
+export function epreuveDuJour(fam, enfant) {
+  const sv = suivi(enfant.id);
+  if (fam.preferences.epreuve === 'choix' && sv.choix && objectif(enfant, sv.choix)) return objectif(enfant, sv.choix);
+  const liste = objectifsDe(enfant).filter((o) => !['valide', 'masque'].includes(statut(enfant, o)));
+  if (!liste.length) return null;
+  const graine = jour().split('-').join('') * 1 + enfant.id.length;
+  return liste[graine % liste.length];
+}
+export function choisirEpreuve(eid, oid) { suivi(eid).choix = oid; ecrire(); }
+export function marquer(eid, o, exId, ok) {
+  const sv = suivi(eid);
+  sv.exos[exId] = { etat: ok ? 'ok' : 'non', le: jour() };
+  sv.aVerifier = sv.aVerifier.filter((x) => x.exo !== exId);
+  const t = jour();
+  let ses = sv.sessions.find((x) => x.le === t && x.objectif === o.id);
+  if (!ses) { ses = { le: t, objectif: o.id, ok: 0, non: 0 }; sv.sessions.unshift(ses); }
+  ok ? ses.ok++ : ses.non++;
+  ecrire();
+}
+export function enfantAFini(eid, o, exId) {
+  const sv = suivi(eid);
+  if (!sv.aVerifier.some((x) => x.exo === exId)) sv.aVerifier.push({ exo: exId, objectif: o.id, le: new Date().toISOString() });
+  sv.etoiles += 1; ecrire();
+}
+export function majSuivi(eid, champs) { Object.assign(suivi(eid), champs); ecrire(); }
+export function basculerMasque(eid, oid) { const sv = suivi(eid); sv.masques = sv.masques.includes(oid) ? sv.masques.filter((x) => x !== oid) : sv.masques.concat(oid); ecrire(); }
+export function ajouterObjectifPerso(enfant, { matiere, titre, theme, exos }) {
+  const id = 'perso-' + Date.now().toString(36);
+  suivi(enfant.id).perso.push({ id, matiere, niveau: enfant.niveau, theme: theme || 'Ajouté par vous', titre, officiel: false, exos: exos.map((t, i) => ({ id: id + '-e' + (i + 1), t })) });
+  ecrire(); return id;
+}
+export function supprimerObjectifPerso(eid, oid) { const sv = suivi(eid); sv.perso = sv.perso.filter((o) => o.id !== oid); ecrire(); }
+
+// ---------- sessions ----------
+export function session() { try { return JSON.parse(localStorage.getItem(CLE_SESSION) || 'null'); } catch { return null; } }
+export function ouvrirSession(s) { try { localStorage.setItem(CLE_SESSION, JSON.stringify(s)); } catch {} }
+export function fermerSession() { try { localStorage.removeItem(CLE_SESSION); } catch {} }
+export function tourOuverte() { try { return localStorage.getItem(CLE_TOUR) === '1'; } catch { return false; } }
+export function ouvrirTour(cle) { if (cle === 'demo') { try { localStorage.setItem(CLE_TOUR, '1'); } catch {} return true; } return false; }
+export function fermerTour() { try { localStorage.removeItem(CLE_TOUR); } catch {} }
