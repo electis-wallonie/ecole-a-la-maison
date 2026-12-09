@@ -184,3 +184,25 @@ textarea.entree{height:auto;min-height:84px;padding:12px 14px;resize:vertical}
 .choix-prog:has(input:checked){border-color:var(--bleu);background:var(--doux)}
 .choix-prog input{width:20px;height:20px;margin-top:2px;accent-color:var(--bleu);flex-shrink:0}
 input[type=checkbox]{accent-color:var(--bleu)}
+
+/* matière en chapitres + cartes (comme la grille du Coran de l'app mosquée) */
+.onglets{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:thin}
+.onglets a{flex-shrink:0;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 12px;border-radius:999px;border:1px solid var(--bord);background:#fff;font-size:13px;font-weight:600;color:var(--encre);text-decoration:none}
+.onglets a[aria-current="page"]{background:var(--encre);border-color:var(--encre);color:#fff}
+.onglets a .v{color:var(--vert);margin-right:4px}
+.cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.cartes.court{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}
+.carte-ex{min-height:58px;border-radius:12px;border:3px solid transparent;font-weight:700;font-size:14px;padding:8px 10px;text-align:center;display:flex;align-items:center;justify-content:center;line-height:1.25;cursor:pointer;overflow:hidden}
+.carte-ex span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cartes.court .carte-ex{font-size:16px;font-weight:800}
+.k-n{background:var(--encre);color:#fff}
+.k-c{background:#fff;color:var(--encre);border-color:var(--encre)}
+.k-non{background:#fff;color:var(--encre);border-color:#F59E0B}
+.k-ok{background:var(--vert);color:#fff}
+.legende{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--gris)}
+.legende span{display:inline-flex;align-items:center;gap:6px}
+.legende i{width:16px;height:16px;border-radius:5px;display:inline-block;border:2px solid transparent}
+.voile{position:fixed;inset:0;background:rgba(20,33,61,.45);display:flex;align-items:center;justify-content:center;z-index:40;padding:16px}
+.feuille{background:#fff;border-radius:20px;width:100%;max-width:520px;padding:22px;display:flex;flex-direction:column;gap:14px;max-height:90vh;overflow:auto}
+@media (max-width:900px){.voile{align-items:flex-end;padding:0}.feuille{border-radius:20px 20px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))}}
+.legende i.k-c{border-color:var(--encre)} .legende i.k-non{border-color:#F59E0B}

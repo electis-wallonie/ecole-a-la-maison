@@ -1,8 +1,8 @@
 // Tour de contrôle (Ultra-Admin) : familles, clés, parrainage, réglages. Pour le créateur seul.
 // Démo : même navigateur que l'app famille, donc mêmes données (localStorage).
-import * as D from './store.js?v=5';
-import { nomNiveau, CYCLES, cycleDe } from './programme.js?v=5';
-import { esc, logo, ic, toast, copier, lignesDuPdf, nettoyer } from './ui.js?v=5';
+import * as D from './store.js?v=6';
+import { nomNiveau, CYCLES, cycleDe } from './programme.js?v=6';
+import { esc, logo, ic, toast, copier, lignesDuPdf, nettoyer } from './ui.js?v=6';
 
 const $app = document.getElementById('app');
 let derniersCodes = [];
@@ -232,7 +232,8 @@ function pageObjectif(id, q) {
         <label class="champ"><span>Matière</span><select class="entree" name="matiere">${Object.keys(M).map((x) => `<option value="${x}" ${x === m ? 'selected' : ''}>${esc(M[x].long)}</option>`).join('')}</select></label></div>
       <label class="champ"><span>Thème (pour regrouper)</span><input class="entree" name="theme" list="themes" value="${esc(o ? o.theme : '')}" placeholder="ex. Enrichir son vocabulaire"><datalist id="themes">${themes.map((t) => `<option value="${esc(t)}">`).join('')}</datalist></label>
       <label class="champ"><span>Objectif</span><input class="entree" name="titre" value="${esc(o ? o.titre : '')}" required></label>
-      <label class="champ"><span>Exercices, un par ligne (la colonne « Exemples de réussite »)</span><textarea class="entree" name="exos" rows="6" required>${esc(o ? o.exos.map((x) => x.t).join('\n') : '')}</textarea></label>
+      <label class="champ"><span>Les cartes : une ligne = une carte d'exercice (ex. « 2 × 7 », ou une consigne)</span><textarea class="entree" name="exos" rows="8" required>${esc(o ? o.exos.map((x) => x.t).join('\n') : '')}</textarea></label>
+      <button class="lien" type="button" data-act="remplir-table" style="align-self:flex-start">Remplir avec une table (× ou +)</button>
       <div class="erreur" data-erreur hidden></div>
       <button class="btn" type="submit">${o ? 'Enregistrer' : 'Ajouter'}</button></form>`;
 }
@@ -270,6 +271,13 @@ function pageMatieres() {
 }
 
 const ACT = {
+  'remplir-table'(el) {
+    const n = Number(prompt('Table de combien ? (ex. 7)')); if (!n) return;
+    const op = confirm('OK = multiplication (×), Annuler = addition (+)') ? '×' : '+';
+    const ta = el.closest('form').querySelector('[name=exos]');
+    const l = Array.from({ length: 10 }, (_, i) => n + ' ' + op + ' ' + (i + 1)).join('\n');
+    ta.value = ta.value.trim() ? ta.value.trim() + '\n' + l : l;
+  },
   aller(el) { aller(el.dataset.h); },
   fermer() { D.fermerTour(); rendre(); },
   reset() { if (confirm('Remettre toute la démo à zéro ?')) { D.toutEffacer(); D.ouvrirTour('demo'); derniersCodes = []; aller('#/'); } },

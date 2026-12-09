@@ -1,9 +1,9 @@
 // Couche de données de la DÉMO : tout est gardé dans le navigateur (localStorage).
 // En production, ces mêmes fonctions parleront au serveur (tour) et au Google Drive de chaque famille.
 // Seul ce fichier lit et écrit les données.
-import { OBJECTIFS, MATIERES, cycleDe } from './programme.js?v=5';
+import { OBJECTIFS, MATIERES, cycleDe } from './programme.js?v=6';
 
-const CLE = 'eam-demo-v3';
+const CLE = 'eam-demo-v4';
 const CLE_SESSION = 'eam-session-v1';
 const CLE_TOUR = 'eam-tour-v1';
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -35,7 +35,7 @@ let etat = null;
 function lire() {
   if (etat) return etat;
   try { etat = JSON.parse(localStorage.getItem(CLE) || 'null'); } catch { etat = null; }
-  if (!etat || etat.v !== 3) { etat = graine(); ecrire(); }
+  if (!etat || etat.v !== 4) { etat = graine(); ecrire(); }
   return etat;
 }
 function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch {} }
@@ -98,13 +98,17 @@ function graine() {
   adam.exos['l-ps-3-e1'] = { etat: 'ok', le: ajouterJours(t, -3) };
   adam.exos['l-ps-4-e1'] = { etat: 'non', le: ajouterJours(t, -2) };
   adam.etoiles = 9;
+  // Lina (CP) : compléments à 10 commencés, comme des sourates en cours
+  const lina = suivis.lina; const c10 = OBJECTIFS.find((o) => o.id === 'm-cp-3').exos;
+  c10.slice(0, 4).forEach((x) => { lina.exos[x.id] = { etat: 'ok', debut: ajouterJours(t, -12), le: ajouterJours(t, -6), fin: ajouterJours(t, -6) }; });
+  lina.exos[c10[4].id] = { etat: 'c', debut: ajouterJours(t, -3), le: ajouterJours(t, -3) };
   adam.sessions = [
     { le: ajouterJours(t, -2), objectif: 'l-ps-4', ok: 0, non: 1 },
     { le: ajouterJours(t, -3), objectif: 'l-ps-3', ok: 1, non: 0 },
     { le: ajouterJours(t, -5), objectif: 'p-ps-1', ok: 1, non: 0 },
     { le: ajouterJours(t, -7), objectif: 'l-ps-1', ok: 3, non: 0 }
   ];
-  return { v: 3, reglages: r, catalogue, familles, cles, reclamations: [], suivis };
+  return { v: 4, reglages: r, catalogue, familles, cles, reclamations: [], suivis };
 }
 function suiviVide() { return { axe: '', remarques: '', exos: {}, aVerifier: [], sessions: [], etoiles: 0, masques: [], perso: [], choix: null }; }
 
@@ -281,6 +285,7 @@ export function statut(enfant, o) {
   if (sv.masques.includes(o.id)) return 'masque';
   const e = o.exos.map((x) => sv.exos[x.id]?.etat);
   if (e.length && e.every((x) => x === 'ok')) return 'valide';
+  if (e.some((x) => x === 'c')) return 'encours';
   const essais = sv.sessions.filter((x) => x.objectif === o.id && x.non > 0).length;
   if (essais >= 1 && e.some((x) => x === 'non')) return 'retravailler';
   if (e.some((x) => x === 'ok')) return 'encours';
@@ -295,9 +300,19 @@ export function epreuveDuJour(fam, enfant) {
   return liste[graine % liste.length];
 }
 export function choisirEpreuve(eid, oid) { suivi(eid).choix = oid; ecrire(); }
+// État d'une carte : n (pas encore vu), c (en cours), ok (validé), non (« pas encore » à la vérification), avec dates.
+export function majCarte(eid, exId, ch) {
+  const sv = suivi(eid); const x = { ...(sv.exos[exId] || { etat: 'n' }), ...ch };
+  if (ch.etat === 'n') { delete sv.exos[exId]; ecrire(); return; }
+  if ((x.etat === 'c' || x.etat === 'ok' || x.etat === 'non') && !x.debut) x.debut = jour();
+  if (x.etat === 'ok' && !x.fin) x.fin = jour();
+  if (x.etat !== 'ok') delete x.fin;
+  x.le = jour(); sv.exos[exId] = x; ecrire();
+}
 export function marquer(eid, o, exId, ok) {
-  const sv = suivi(eid);
-  sv.exos[exId] = { etat: ok ? 'ok' : 'non', le: jour() };
+  const sv = suivi(eid); const avant = sv.exos[exId] || {};
+  sv.exos[exId] = { ...avant, etat: ok ? 'ok' : 'non', le: jour(), debut: avant.debut || jour(), ...(ok ? { fin: jour() } : {}) };
+  if (!ok) delete sv.exos[exId].fin;
   sv.aVerifier = sv.aVerifier.filter((x) => x.exo !== exId);
   const t = jour();
   let ses = sv.sessions.find((x) => x.le === t && x.objectif === o.id);

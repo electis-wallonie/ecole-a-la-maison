@@ -1,14 +1,15 @@
 // App de la famille : landing, inscription, clé, connexion, choix Parent / Enfant,
 // espace enfant, espace parent et vue spectateur. Routage par « # ».
-import * as D from './store.js?v=5';
-import { CYCLES, nomNiveau, cycleDe } from './programme.js?v=5';
-import { esc, logo, ic, etoile, toast, copier, lireAVoixHaute, avatar, lignesDuPdf, nettoyer } from './ui.js?v=5';
+import * as D from './store.js?v=6';
+import { CYCLES, nomNiveau, cycleDe } from './programme.js?v=6';
+import { esc, logo, ic, etoile, toast, copier, lireAVoixHaute, avatar, lignesDuPdf, nettoyer } from './ui.js?v=6';
 
 const M = (id) => D.matiere(id, D.session() ? D.famille(D.session().fid) : null);
 
 const $app = document.getElementById('app');
 let pin = '';
 let recents = [];
+let carteOuverte = null; // { o, x } : carte d'exercice ouverte dans la fenêtre
 let nbEnfants = 0; // nombre d'enfants choisi à l'installation
 let importLignes = null; // lignes lues dans un PDF ou une liste collée, en attente de relecture
 
@@ -59,7 +60,7 @@ function rendre() {
 }
 
 function barreDemo() {
-  return `<div class="demo-bar"><span>Démo (version 5) : les données restent sur cet appareil.</span><a href="tour/">Ouvrir la tour</a><button type="button" data-act="reset">Tout remettre à zéro</button></div>`;
+  return `<div class="demo-bar"><span>Démo (version 6) : les données restent sur cet appareil.</span><a href="tour/">Ouvrir la tour</a><button type="button" data-act="reset">Tout remettre à zéro</button></div>`;
 }
 
 // ---------- public ----------
@@ -339,7 +340,7 @@ function coque(actif, contenu) {
   return `<div class="shell"><nav class="side" aria-label="Navigation"><div class="marque">${logo(34)}<span>${esc(D.reglages().nomApp)}</span></div>${nav('nav')}
     <div class="side-bas"><a class="nav" href="#/qui" data-act="vers-enfant" style="border:1px dashed var(--bord-f);color:var(--bleu-f)">${ic('bascule')} Passer en mode enfant</a>
       <div class="ligne" style="padding:12px;border:1px solid var(--bord);border-radius:10px">${avatar(f.prenom, 32)}<div><div style="font-weight:600;font-size:14px">${esc(f.prenom)} · parent</div><div class="small muted">${a.actif ? 'Actif · ' + a.jours + ' jours' : 'Accès terminé'}</div></div></div></div></nav>
-    <main class="main">${contenu}</main><nav class="tabbar" aria-label="Navigation">${nav('')}</nav></div>`;
+    <main class="main">${contenu}</main><nav class="tabbar" aria-label="Navigation">${nav('')}</nav></div>${fenetreCarte()}`;
 }
 function puceEnfants() {
   const f = fam(); const e = enfantCourant();
@@ -494,13 +495,53 @@ function progres(q) {
   const lib = (o) => { const st = D.statut(vue, o); const sv = D.suivi(e.id); const n = o.exos.filter((x) => sv.exos[x.id]?.etat === 'ok').length;
     return { valide: 'Validé', encours: 'En cours · ' + n + ' sur ' + o.exos.length, retravailler: 'À retravailler', afaire: 'À faire · ' + o.exos.length + ' exercice' + (o.exos.length > 1 ? 's' : ''), masque: 'Masqué' }[st]; };
   const ligne = (o) => `<a class="obj" href="#/p/objectif/${o.id}?n=${niveau}"><span class="statut ${D.statut(vue, o)}">${sym[D.statut(vue, o)]}</span><span><strong>${esc(o.titre)}</strong>${o.officiel ? '' : ' <span class="puce jaune">Ajouté par vous</span>'}<br><span class="small muted">${lib(o)}</span></span></a>`;
-  return `<header class="entre"><div><span class="muted">${esc(e.prenom)} · ${esc(nomNiveau(e.niveau))}</span><h1>Progrès</h1></div><a class="btn petit" href="#/p/ajouter?m=${m}&n=${niveau}">${ic('plus', 18)} Ajouter un objectif</a></header>
+  const vueListe = q.get('v') === 'liste';
+  const lien = (ch) => { const p = new URLSearchParams({ n: niveau, m, ...(vueListe ? { v: 'liste' } : {}), ...ch }); return '#/p/progres?' + p.toString(); };
+  const entete = `<header class="entre"><div><span class="muted">${esc(e.prenom)} · ${esc(nomNiveau(e.niveau))}</span><h1>Progrès</h1></div><a class="btn petit" href="#/p/ajouter?m=${m}&n=${niveau}">${ic('plus', 18)} Ajouter</a></header>
     ${puceEnfants()}
-    <div class="seg" role="group" aria-label="Niveau">${cyc.niveaux.map(([n]) => `<button type="button" data-act="aller" data-h="#/p/progres?n=${n}&m=${m}" aria-pressed="${n === niveau}">${n}</button>`).join('')}</div>
-    <div class="ligne">${mats.map((x) => `<button class="choix" type="button" data-act="aller" data-h="#/p/progres?n=${niveau}&m=${x}" aria-pressed="${x === m}"><i class="point" style="background:${M(x).couleur}"></i>${esc(M(x).nom)}</button>`).join('')}</div>
-    ${niveau !== e.niveau ? `<div class="bandeau bleu"><span>Vous regardez le niveau ${esc(niveau)}. ${esc(e.prenom)} est en ${esc(e.niveau)}.</span></div>` : ''}
+    <div class="entre"><div class="seg" role="group" aria-label="Niveau">${cyc.niveaux.map(([n]) => `<button type="button" data-act="aller" data-h="#/p/progres?n=${n}&m=${m}${vueListe ? '&v=liste' : ''}" aria-pressed="${n === niveau}">${n}</button>`).join('')}</div>
+      <div class="seg" role="group" aria-label="Affichage"><button type="button" data-act="aller" data-h="${lien({ v: 'cartes' })}" aria-pressed="${!vueListe}">Cartes</button><button type="button" data-act="aller" data-h="${lien({ v: 'liste' })}" aria-pressed="${vueListe}">Liste</button></div></div>
+    <div class="ligne">${mats.map((x) => `<button class="choix" type="button" data-act="aller" data-h="#/p/progres?n=${niveau}&m=${x}${vueListe ? '&v=liste' : ''}" aria-pressed="${x === m}"><i class="point" style="background:${M(x).couleur}"></i>${esc(M(x).nom)}</button>`).join('')}</div>
+    ${niveau !== e.niveau ? `<div class="bandeau bleu"><span>Vous regardez le niveau ${esc(niveau)}. ${esc(e.prenom)} est en ${esc(e.niveau)}.</span></div>` : ''}`;
+  if (!vueListe) return entete + vueCartes(e, vue, visibles, q.get('o'), lien);
+  return entete + `
     <section class="carte" style="gap:4px">${themes.length ? themes.map((t) => `<div class="theme">${esc(t)}</div>${visibles.filter((o) => o.theme === t).map(ligne).join('')}`).join('') : '<p class="muted">Pas encore d\'objectif pour cette matière à ce niveau dans la démo.</p>'}</section>
     ${masques.length ? `<section class="carte" style="gap:4px"><h2>Masqués pour ${esc(e.prenom)}</h2>${masques.map(ligne).join('')}</section>` : ''}`;
+}
+
+function vueCartes(e, vue, visibles, oid, lien) {
+  if (!visibles.length) return `<section class="carte"><p class="muted">Pas encore de chapitre dans cette matière à ce niveau. Ajoutez-en avec « Ajouter », ou importez un document depuis la fiche de l'enfant.</p></section>`;
+  const o = visibles.find((x) => x.id === oid) || visibles.find((x) => D.statut(vue, x) !== 'valide') || visibles[0];
+  const sv = D.suivi(e.id); const f = fam();
+  const etatDe = (x) => { const st = sv.exos[x.id]?.etat; return st === 'ok' ? 'ok' : st === 'c' ? 'c' : st === 'non' ? 'non' : 'n'; };
+  const nbOk = o.exos.filter((x) => etatDe(x) === 'ok').length;
+  const court = o.exos.every((x) => x.t.length <= 14);
+  const LIB = { n: 'Pas encore vu', c: 'En cours', non: 'À revoir', ok: 'Validé' };
+  return `<nav class="onglets" aria-label="Chapitres">${visibles.map((x) => `<a href="${lien({ o: x.id })}" ${x.id === o.id ? 'aria-current="page"' : ''} title="${esc(x.titre)}">${D.statut(vue, x) === 'valide' ? '<span class="v">✓</span>' : ''}${esc(x.titre)}</a>`).join('')}</nav>
+    <section class="carte">
+      <div class="entre"><div><span class="small muted" style="font-weight:600">${esc(o.theme)}${o.officiel ? '' : ' · ajouté par vous'}</span><h2 style="font-size:20px;font-weight:700">${esc(o.titre)}</h2></div><strong style="white-space:nowrap">${nbOk} / ${o.exos.length}</strong></div>
+      <div class="barre"><i style="width:${Math.round(nbOk / o.exos.length * 100)}%;background:var(--vert)"></i></div>
+      <div class="legende"><span><i class="k-ok"></i>Validé</span><span><i class="k-c"></i>En cours</span><span><i class="k-non"></i>À revoir</span><span><i class="k-n"></i>Pas encore vu</span></div>
+      <div class="cartes ${court ? 'court' : ''}">${o.exos.map((x, i) => `<button type="button" class="carte-ex k-${etatDe(x)}" data-act="carte" data-o="${o.id}" data-x="${x.id}" aria-label="${esc(x.t)} : ${LIB[etatDe(x)]}"><span>${esc(court ? x.t : x.t)}</span></button>`).join('')}</div>
+      <p class="small muted">Touchez une carte pour la passer en cours ou validée, avec ses dates.</p>
+      <div class="ligne"><a class="btn petit" href="#/p/faire/${o.id}">Faire ensemble</a><button class="btn blanc petit" type="button" data-act="choisir-epreuve" data-o="${o.id}">${sv.choix === o.id && f.preferences.epreuve === 'choix' ? '✓ Épreuve du jour' : 'Épreuve du jour'}</button><a class="btn blanc petit" href="#/p/objectif/${o.id}">${o.officiel ? 'Détails' : 'Modifier'}</a></div>
+    </section>`;
+}
+function fenetreCarte() {
+  if (!carteOuverte) return '';
+  const e = enfantCourant(); const o = D.objectif(e, carteOuverte.o); if (!o) return '';
+  const x = o.exos.find((y) => y.id === carteOuverte.x); const sv = D.suivi(e.id); const d = sv.exos[x.id] || { etat: 'n' };
+  const st = d.etat === 'non' ? 'c' : d.etat;
+  return `<div class="voile" data-act="fermer-carte"><div class="feuille" role="dialog" aria-modal="true" aria-label="${esc(x.t)}" data-stop>
+    <div class="entre"><span class="small muted" style="font-weight:600">${esc(o.titre)} · carte ${o.exos.indexOf(x) + 1} sur ${o.exos.length}</span><button class="rond" type="button" data-act="fermer-carte" aria-label="Fermer">✕</button></div>
+    <p style="font-size:${x.t.length <= 14 ? 34 : 19}px;font-weight:${x.t.length <= 14 ? 800 : 600};line-height:1.3">${esc(x.t)}</p>
+    <div class="seg" role="group" aria-label="État" style="align-self:flex-start">${[['n', 'Pas encore vu'], ['c', 'En cours'], ['ok', 'Validé']].map(([v, l]) => `<button type="button" data-act="etat-carte" data-v="${v}" aria-pressed="${st === v}">${l}</button>`).join('')}</div>
+    ${d.etat === 'non' ? '<span class="puce warn" style="align-self:flex-start">« Pas encore » à la dernière vérification</span>' : ''}
+    ${st !== 'n' ? `<div class="g2" style="gap:10px"><label class="champ"><span>Début d'apprentissage</span><input class="entree" type="date" data-change="carte-date" data-k="debut" value="${esc(d.debut || '')}"></label>
+      ${st === 'ok' ? `<label class="champ"><span>Validé le</span><input class="entree" type="date" data-change="carte-date" data-k="fin" value="${esc(d.fin || '')}"></label>` : '<div class="champ"><span class="small muted" style="font-weight:600">Validé le</span><span class="muted" style="padding-top:12px">pas encore</span></div>'}</div>` : ''}
+    <label class="champ"><span>Note (facultatif)</span><textarea class="entree" data-change="carte-note" rows="2" placeholder="ex. bloque sur le 7">${esc(d.note || '')}</textarea></label>
+    <button class="btn plein" type="button" data-act="fermer-carte">Terminé</button>
+  </div></div>`;
 }
 
 function detailObjectif(oid) {
@@ -520,7 +561,8 @@ function detailObjectif(oid) {
       ${o.officiel ? '' : `<form class="carte" data-form="modif-perso" data-o="${o.id}"><h2>Modifier cet objectif</h2>
         <label class="champ"><span>Matière</span><select class="entree" name="matiere">${D.matieresPossibles(e, f).map((x) => `<option value="${x}" ${x === o.matiere ? 'selected' : ''}>${esc(M(x).long)}</option>`).join('')}</select></label>
         <label class="champ"><span>Objectif</span><input class="entree" name="titre" value="${esc(o.titre)}" required></label>
-        <label class="champ"><span>Exercices (un par ligne)</span><textarea class="entree" name="exos" rows="${Math.max(3, o.exos.length + 1)}" required>${esc(o.exos.map((x) => x.t).join('\n'))}</textarea></label>
+        <label class="champ"><span>Les cartes (une ligne = une carte)</span><textarea class="entree" name="exos" rows="${Math.max(3, o.exos.length + 1)}" required>${esc(o.exos.map((x) => x.t).join('\n'))}</textarea></label>
+        <button class="lien" type="button" data-act="remplir-table" style="align-self:flex-start">Remplir avec une table (× ou +)</button>
         <button class="btn blanc petit" type="submit" style="align-self:flex-start">Enregistrer</button></form>
       <button class="lien" type="button" data-act="suppr-perso" data-o="${o.id}" style="color:var(--rouge-t)">Supprimer cet objectif</button>`}
     </div></div>`;
@@ -533,7 +575,8 @@ function ajouterObjectif(q) {
     <form class="carte" data-form="perso" style="max-width:640px">
       <label class="champ"><span>Matière</span><select class="entree" name="matiere">${D.matieresPossibles(e, fam()).map((x) => `<option value="${x}" ${x === m ? 'selected' : ''}>${esc(M(x).long)}</option>`).join('')}</select></label>
       <label class="champ"><span>Objectif</span><input class="entree" name="titre" required placeholder="ex. Connaître les jours de la semaine"></label>
-      <label class="champ"><span>Exercices (un par ligne)</span><textarea class="entree" name="exos" required rows="4" placeholder="Il récite les jours dans l'ordre.&#10;Il dit quel jour on est aujourd'hui."></textarea></label>
+      <label class="champ"><span>Les cartes : une ligne = une carte d'exercice</span><textarea class="entree" name="exos" required rows="5" placeholder="Il récite les jours dans l'ordre.&#10;Il dit quel jour on est aujourd'hui.&#10;ou des cartes courtes : 2 × 7"></textarea></label>
+      <button class="lien" type="button" data-act="remplir-table" style="align-self:flex-start">Remplir avec une table (× ou +)</button>
       <button class="btn" type="submit">Ajouter</button></form>`;
 }
 
@@ -614,6 +657,13 @@ function spectateur(c) {
 
 // ---------- actions ----------
 const ACT = {
+  'remplir-table'(el) {
+    const n = Number(prompt('Table de combien ? (ex. 7)')); if (!n) return;
+    const op = confirm('OK = multiplication (×), Annuler = addition (+)') ? '×' : '+';
+    const ta = el.closest('form').querySelector('[name=exos]');
+    const l = Array.from({ length: 10 }, (_, i) => n + ' ' + op + ' ' + (i + 1)).join('\n');
+    ta.value = ta.value.trim() ? ta.value.trim() + '\n' + l : l;
+  },
   reset() { if (confirm('Remettre toute la démo à zéro (familles, clés, progrès) ?')) { D.toutEffacer(); recents = []; pin = ''; aller('#/'); } },
   aller(el) { aller(el.dataset.h); },
   'demo-karim'() { D.ouvrirSession({ fid: 'karim', profil: null }); aller('#/profil'); },
@@ -673,6 +723,9 @@ const ACT = {
     nbEnfants = Math.max(1, (nbEnfants || Math.max(1, f.enfants.length)) - 1); rendre();
   },
   'suppr-matiere'(el) { if (confirm('Supprimer cette matière et ses objectifs pour tous vos enfants ?')) { D.supprimerMatierePerso(fam().id, el.dataset.id); rendre(); } },
+  carte(el) { carteOuverte = { o: el.dataset.o, x: el.dataset.x }; rendre(); },
+  'fermer-carte'(el, ev) { if (ev.target.closest('[data-stop]') && el.classList.contains('voile')) return; carteOuverte = null; rendre(); },
+  'etat-carte'(el) { D.majCarte(enfantCourant().id, carteOuverte.x, { etat: el.dataset.v }); rendre(); },
   'ouvrir-enfant'(el) { majSession({ eid: el.dataset.id }); aller('#/p/enfant'); },
   'suppr-enfant'(el) {
     const f = fam(); if (f.enfants.length < 2) return toast('Il faut au moins un enfant. Modifiez plutôt son prénom ou son niveau.');
@@ -792,6 +845,7 @@ const FORMS = {
   spect(fd) { D.ajouterSpectateur(fam().id, fd.get('nom')); toast('Lien créé'); rendre(); }
 };
 
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && carteOuverte) { carteOuverte = null; rendre(); } });
 document.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-act]'); if (!el || !ACT[el.dataset.act]) return;
   ACT[el.dataset.act](el, ev);
@@ -805,6 +859,8 @@ document.addEventListener('submit', (ev) => {
   catch (err) { montrer(err); }
 });
 document.addEventListener('change', (ev) => {
+  if (carteOuverte && ev.target.dataset.change === 'carte-date') { D.majCarte(enfantCourant().id, carteOuverte.x, { [ev.target.dataset.k]: ev.target.value }); toast('Date enregistrée'); }
+  if (carteOuverte && ev.target.dataset.change === 'carte-note') { D.majCarte(enfantCourant().id, carteOuverte.x, { note: ev.target.value }); toast('Note enregistrée'); }
   if (importLignes && ev.target.name === 'ok') { importLignes[Number(ev.target.value)].ok = ev.target.checked; ev.target.closest('label').style.background = ev.target.checked ? 'var(--fond)' : 'transparent'; }
   if (ev.target.dataset.change === 'heure') { const f = fam(); D.majFamille(f.id, { preferences: { ...f.preferences, heure: ev.target.value } }); toast('Rendez-vous enregistré'); }
 });
@@ -817,7 +873,7 @@ document.addEventListener('input', (ev) => {
   ev.target.classList.toggle('ok', ok === true); ev.target.classList.toggle('ko', ok === false);
   if (aide) { aide.textContent = txt; aide.className = 'aide ' + (ok === true ? 'ok' : ok === false ? 'ko' : ''); }
 });
-window.addEventListener('hashchange', rendre);
+window.addEventListener('hashchange', () => { carteOuverte = null; rendre(); });
 window.addEventListener('storage', () => { D.recharger(); rendre(); });
 
 // lien d'invitation au format ?parrain=karim (sans #)

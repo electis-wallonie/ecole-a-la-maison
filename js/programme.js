@@ -130,7 +130,12 @@ const O = [
     'Demandez « 3 + 4 ». Il répond avec ou sans ses doigts.',
     'Demandez « 5 + 5 ».']],
   ['m-cp-2', 'maths', 'CP', 'Les nombres', 'Lire les nombres jusqu\'à 100', [
-    'Écrivez 27, 54, 81. Il les lit.']]
+    'Écrivez 27, 54, 81. Il les lit.']],
+  ['m-cp-3', 'maths', 'CP', 'Calcul', 'Compléments à 10', ['1 + 9', '2 + 8', '3 + 7', '4 + 6', '5 + 5', '6 + 4', '7 + 3', '8 + 2', '9 + 1']],
+  ['m-cp-4', 'maths', 'CP', 'Calcul', 'Doubles jusqu\'à 10', ['1 + 1', '2 + 2', '3 + 3', '4 + 4', '5 + 5', '6 + 6', '7 + 7', '8 + 8', '9 + 9', '10 + 10']],
+  ['m-ce1-1', 'maths', 'CE1', 'Multiplication', 'Table de 2', ['2 × 1', '2 × 2', '2 × 3', '2 × 4', '2 × 5', '2 × 6', '2 × 7', '2 × 8', '2 × 9', '2 × 10']],
+  ['m-ce1-2', 'maths', 'CE1', 'Multiplication', 'Table de 5', ['5 × 1', '5 × 2', '5 × 3', '5 × 4', '5 × 5', '5 × 6', '5 × 7', '5 × 8', '5 × 9', '5 × 10']],
+  ['m-ce2-1', 'maths', 'CE2', 'Multiplication', 'Table de 3', ['3 × 1', '3 × 2', '3 × 3', '3 × 4', '3 × 5', '3 × 6', '3 × 7', '3 × 8', '3 × 9', '3 × 10']]
 ];
 
 export const OBJECTIFS = O.map(([id, matiere, niveau, theme, titre, exos]) => ({
