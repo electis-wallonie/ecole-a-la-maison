@@ -1,9 +1,9 @@
 // Tour de contrôle (Ultra-Admin) : familles, clés, parrainage, réglages. Pour le créateur seul.
 // Démo : même navigateur que l'app famille, donc mêmes données (localStorage).
-import * as D from './store.js?v=14';
-import { nomNiveau, CYCLES, cycleDe } from './programme.js?v=14';
-import { esc, logo, ic, toast, copier, lignesDuPdf } from './ui.js?v=14';
-import { lireProgramme, consigne, lisezMoi, zip } from './echange.js?v=14';
+import * as D from './store.js?v=15';
+import { nomNiveau, CYCLES, cycleDe } from './programme.js?v=15';
+import { esc, logo, ic, toast, copier, lignesDuPdf } from './ui.js?v=15';
+import { lireProgramme, consigne, lisezMoi, zip, detecterMatieres, slug } from './echange.js?v=15';
 
 const $app = document.getElementById('app');
 let derniersCodes = [];
@@ -195,17 +195,28 @@ function pageNiveau(n, q) {
       <p class="small muted">${st.publie ? `Publié le ${D.dateCourte(st.publie.le)} (${st.publie.par === 'import' ? 'importé' : 'livré avec l\'app'}).` : 'Programme de démarrage (objectifs Éducation nationale, peu d\'exercices).'}</p></section>
     <section class="carte"><h2>Document officiel (facultatif)</h2>
       <p class="small muted">Le programme Éducol du ${esc(c.nom)} (${c.niveaux.map((x) => x[1]).join(', ')}), en PDF ou en texte. Il est mis dans le dossier de l'étape 2 pour que l'IA s'appuie dessus. Sans document, la consigne renvoie l'IA vers le programme officiel publié sur eduscol.education.fr.</p>
-      ${src ? `<div class="bandeau vert"><span><strong>${esc(src.nom)}</strong><br><span class="small">${Math.round(src.texte.length / 1000)} 000 caractères · chargé le ${D.dateCourte(src.le)} · sert à ${c.niveaux.map((x) => x[1]).join(', ')}</span></span><button class="lien" type="button" data-act="source-retirer" data-c="${c.id}">Retirer</button></div>
+      ${src ? `<div class="bandeau vert"><span><strong>${esc(src.nom)}</strong><br><span class="small">${src.texte.length.toLocaleString('fr-FR')} caractères · chargé le ${D.dateCourte(src.le)} · sert à ${c.niveaux.map((x) => x[1]).join(', ')}</span></span><button class="lien" type="button" data-act="source-retirer" data-c="${c.id}">Retirer</button></div>
         <details><summary class="small" style="cursor:pointer;font-weight:600">Voir le début du texte</summary><pre class="extrait">${esc(src.texte.slice(0, 1500))}…</pre></details>` : ''}
+      ${src ? `<div class="pile" style="gap:8px;border-top:1px solid #EEF1F8;padding-top:12px">
+        <div class="entre"><h2>Matières trouvées (${(src.matieres || []).length})</h2><button class="lien" type="button" data-act="src-detecter" data-c="${c.id}">Relancer la détection</button></div>
+        <p class="small muted">L'app a repéré les titres de matières du document. Vérifiez : renommez, retirez, ou ajoutez une matière oubliée. L'étape 2 fera un fichier par matière de cette liste.</p>
+        ${(src.matieres || []).length ? '' : '<p class="small" style="color:var(--orange-t)">Aucun titre de matière trouvé dans ce document : ajoutez les matières à la main (chacune recevra alors le texte entier).</p>'}
+        ${matieresSource(c.id).map((m, i) => `<div class="mat-trouvee"><input class="entree" value="${esc(m.nom)}" data-change="src-nom" data-c="${c.id}" data-i="${i}" aria-label="Nom de la matière">
+          <span class="small muted">${m.texte.length > 200 ? m.texte.length.toLocaleString('fr-FR') + ' caractères' : 'texte entier'}${m.connue ? '' : ' · nouvelle'}</span>
+          <button class="lien" type="button" data-act="src-retirer-m" data-c="${c.id}" data-i="${i}" style="color:var(--rouge-t)">Retirer</button>
+          ${m.texte ? `<details style="grid-column:1/-1"><summary class="small" style="cursor:pointer">Voir le début</summary><pre class="extrait">${esc(m.texte.slice(0, 800))}…</pre></details>` : ''}</div>`).join('')}
+        <form class="ligne" data-form="src-ajout" data-c="${c.id}" style="flex-wrap:nowrap"><input class="entree" name="nom" placeholder="Ajouter une matière (ex. Histoire des arts)" required><button class="btn blanc petit" type="submit">Ajouter</button></form>
+      </div>` : ''}
       <form class="pile" data-form="source-pdf" data-c="${c.id}" style="gap:8px"><label class="depot"><input type="file" name="pdf" accept="application/pdf" required data-change="nom-fichier"><span data-nom>${src ? 'Remplacer par un autre PDF' : 'Toucher ici pour choisir le PDF Éducol'}</span></label><div class="erreur" data-erreur hidden></div><button class="btn blanc" type="submit">Charger le PDF</button></form>
       <details><summary class="small" style="cursor:pointer;font-weight:600">Ou coller le texte du programme</summary>
         <form class="pile" data-form="source-texte" data-c="${c.id}" style="gap:8px;margin-top:8px"><textarea class="entree" name="texte" rows="6" required placeholder="Collez ici le texte du programme officiel"></textarea><input class="entree" name="nom" placeholder="Nom (ex. Programme cycle 2, 2024)"><button class="btn blanc" type="submit">Enregistrer le texte</button></form></details></section></div>
     <a class="btn gros" href="#/programme/${n}?e=2" style="align-self:flex-start">Étape suivante : préparer pour l'IA</a>`;
   if (e === 2) return tete + `<section class="carte" style="max-width:820px"><h2>Le dossier à donner à une IA</h2>
       <p class="muted">Une consigne par matière : le programme officiel${src ? ' (votre document)' : ''}, les règles pour écrire des chapitres et des exercices adaptés à l'app, le format exact et un exemple. Donnez une consigne à l'IA de votre choix, gardez sa réponse dans un fichier, puis importez-la à l'étape 3.</p>
-      <button class="btn gros" type="button" data-act="dossier" data-n="${n}">${ic('partager', 20, 2)} Télécharger le dossier (${st.mats.length} matières, .zip)</button>
-      <div class="pile" style="gap:8px">${st.mats.map((x) => `<div class="entre" style="border-top:1px solid #EEF1F8;padding-top:8px"><span class="ligne" style="gap:8px"><i class="point" style="background:${M(x.m).couleur}"></i><strong>${esc(M(x.m).nom)}</strong></span>
-        <span class="ligne" style="gap:6px"><button class="btn blanc petit" type="button" data-act="consigne-copier" data-n="${n}" data-m="${x.m}">Copier la consigne</button><button class="btn blanc petit" type="button" data-act="consigne-dl" data-n="${n}" data-m="${x.m}">Télécharger</button></span></div>`).join('')}</div></section>
+      <p class="small muted">${matieresSource(c.id).length ? `Matières trouvées dans le programme officiel (étape 1) : chaque fichier contient la partie du programme de sa matière.` : `Pas de document officiel chargé : les matières sont celles de l'app pour ${esc(nomNiveau(n))}. Chargez le programme Éducol à l'étape 1 pour prendre ses matières.`}</p>
+      <button class="btn gros" type="button" data-act="dossier" data-n="${n}">${ic('partager', 20, 2)} Télécharger le dossier (${matieresEtape2(n).length} matières, .zip)</button>
+      <div class="pile" style="gap:8px">${matieresEtape2(n).map((x) => `<div class="entre" style="border-top:1px solid #EEF1F8;padding-top:8px"><span class="ligne" style="gap:8px"><i class="point" style="background:${x.couleur}"></i><strong>${esc(x.nom)}</strong></span>
+        <span class="ligne" style="gap:6px"><button class="btn blanc petit" type="button" data-act="consigne-copier" data-n="${n}" data-m="${x.id}">Copier la consigne</button><button class="btn blanc petit" type="button" data-act="consigne-dl" data-n="${n}" data-m="${x.id}">Télécharger</button></span></div>`).join('')}</div></section>
     <a class="btn gros" href="#/programme/${n}?e=3" style="align-self:flex-start">Étape suivante : importer le résultat</a>`;
   // étape 3
   if (imp && imp.niveau === n) {
@@ -225,10 +236,25 @@ function pageNiveau(n, q) {
       <details><summary class="small" style="cursor:pointer;font-weight:600">Ou coller la réponse de l'IA</summary><textarea class="entree" name="texte" rows="8" placeholder='{ "format": "ecole-a-la-maison/programme", … }' style="margin-top:8px"></textarea></details>
       <div class="erreur" data-erreur hidden></div><button class="btn gros" type="submit">Vérifier</button></form>`;
 }
+// Les matières de l'étape 2 : celles trouvées dans le programme officiel (étape 1), sinon celles de l'app
+// Le texte de chaque matière : recalculé depuis le document (rien n'est stocké en double)
+function matieresSource(cid) {
+  const src = D.sourceCycle(cid); if (!src) return [];
+  const textes = Object.fromEntries(detecterMatieres(src.texte, D.matieresCatalogue()).map((m) => [m.id, m.texte]));
+  return (src.matieres || []).map((m) => ({ ...m, texte: textes[m.id] || '' }));
+}
+function matieresEtape2(n) {
+  const src = { matieres: matieresSource(cycleDe(n).id) };
+  if (src && src.matieres && src.matieres.length) return src.matieres.map((m) => ({ id: m.id, nom: m.nom, texte: m.texte, couleur: D.matiere(m.id).couleur }));
+  return D.matieresDuNiveau(n).map((id) => ({ id, nom: D.matiere(id).nom, texte: '', couleur: D.matiere(id).couleur }));
+}
 function telecharger(nom, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 function texteConsigne(n, m) {
-  const mm = D.matiere(m); const src = D.sourceCycle(cycleDe(n).id);
-  return consigne({ niveau: n, matiere: m, nomMatiere: mm.long || mm.nom, description: mm.description, existants: D.objectifsCatalogue().filter((o) => o.niveau === n && o.matiere === m), source: src && src.texte });
+  const src = D.sourceCycle(cycleDe(n).id); const x = matieresEtape2(n).find((y) => y.id === m) || { id: m, nom: D.matiere(m).nom, texte: '' };
+  const connue = D.matieresCatalogue()[m];
+  const partiel = !!(x.texte && x.texte.length > 200);
+  return consigne({ niveau: n, matiere: m, nomMatiere: x.nom, description: connue ? connue.description : '', existants: D.objectifsCatalogue().filter((o) => o.niveau === n && o.matiere === m),
+    source: partiel ? x.texte : src && src.texte, partiel });
 }
 
 function pageReglages() {
@@ -280,13 +306,15 @@ const ACT = {
   accorder(el) { D.accorder(el.dataset.id); toast('Récompense accordée : la clé est ajoutée à son compte'); rendre(); },
   refuser(el) { D.refuser(el.dataset.id); rendre(); },
   dossier(el) {
-    const n = el.dataset.n; const mats = D.etatNiveau(n).mats.map((x) => x.m);
+    const n = el.dataset.n; const mats = matieresEtape2(n).map((x) => x.id);
     const fichiers = mats.map((m, i) => ({ nom: `${String(i + 1).padStart(2, '0')}-${n}-${m}-consigne.txt`, texte: texteConsigne(n, m) }));
     telecharger(`programme-${n}-dossier-IA.zip`, zip([{ nom: '00-LISEZ-MOI.txt', texte: lisezMoi(n, fichiers.map((f) => f.nom)) }, ...fichiers]));
     toast('Dossier téléchargé');
   },
   'consigne-dl'(el) { telecharger(`${el.dataset.n}-${el.dataset.m}-consigne.txt`, new Blob([texteConsigne(el.dataset.n, el.dataset.m)], { type: 'text/plain;charset=utf-8' })); },
   'consigne-copier'(el) { copier(texteConsigne(el.dataset.n, el.dataset.m)); },
+  'src-detecter'(el) { const src = D.sourceCycle(el.dataset.c); D.majMatieresSource(el.dataset.c, detecterMatieres(src.texte, D.matieresCatalogue())); toast('Détection relancée'); rendre(); },
+  'src-retirer-m'(el) { const src = D.sourceCycle(el.dataset.c); const l = src.matieres.slice(); l.splice(Number(el.dataset.i), 1); D.majMatieresSource(el.dataset.c, l); rendre(); },
   'source-retirer'(el) { if (confirm('Retirer ce document ?')) { D.majSourceCycle(el.dataset.c, null); rendre(); } },
   publier(el) {
     const n = el.dataset.n; if (!imp || imp.niveau !== n) return;
@@ -319,13 +347,16 @@ const FORMS = {
   },
   async 'source-pdf'(fd, form) {
     const fi = fd.get('pdf'); if (!fi || !fi.size) throw new Error('Choisissez un PDF.');
-    const lignes = await lignesDuPdf(fi); const texte = lignes.join('\n').slice(0, 400000);
+    const lignes = await lignesDuPdf(fi, 400); const texte = lignes.join('\n').slice(0, 400000);
     if (texte.trim().length < 200) throw new Error('Ce PDF ne contient presque pas de texte (c\'est peut-être une image scannée).');
-    D.majSourceCycle(form.dataset.c, { nom: fi.name, texte }); toast('Programme officiel chargé'); rendre();
+    D.majSourceCycle(form.dataset.c, { nom: fi.name, texte, matieres: detecterMatieres(texte, D.matieresCatalogue()) });
+    const nb = D.sourceCycle(form.dataset.c).matieres.length; toast(nb ? nb + ' matières trouvées : vérifiez la liste' : 'Programme chargé : aucune matière trouvée, ajoutez-les'); rendre();
   },
   'source-texte'(fd, form) {
     const texte = String(fd.get('texte') || '').trim(); if (texte.length < 100) throw new Error('Le texte est trop court.');
-    D.majSourceCycle(form.dataset.c, { nom: String(fd.get('nom') || '').trim() || 'Texte collé', texte: texte.slice(0, 400000) }); toast('Texte enregistré'); rendre();
+    const t = texte.slice(0, 400000);
+    D.majSourceCycle(form.dataset.c, { nom: String(fd.get('nom') || '').trim() || 'Texte collé', texte: t, matieres: detecterMatieres(t, D.matieresCatalogue()) });
+    const nb = D.sourceCycle(form.dataset.c).matieres.length; toast(nb ? nb + ' matières trouvées : vérifiez la liste' : 'Texte enregistré : aucune matière trouvée, ajoutez-les'); rendre();
   },
   async import(fd, form) {
     const n = form.dataset.n; const textes = [];
@@ -340,6 +371,11 @@ const FORMS = {
     if (!res.blocs.length && res.erreurs.length) throw new Error(res.erreurs[0]);
     imp = res; rendre();
   },
+  'src-ajout'(fd, form) {
+    const nom = String(fd.get('nom') || '').trim(); if (!nom) throw new Error('Donnez un nom.');
+    const cat = D.matieresCatalogue(); const id = Object.keys(cat).find((k) => cat[k].nom.toLowerCase() === nom.toLowerCase() || (cat[k].long || '').toLowerCase() === nom.toLowerCase()) || slug(nom);
+    const src = D.sourceCycle(form.dataset.c); D.majMatieresSource(form.dataset.c, (src.matieres || []).concat({ id, nom, connue: !!cat[id], texte: '' })); rendre();
+  },
   parrain(fd, form) { D.majFamille(form.dataset.id, { parrain: fd.get('parrain') }); toast('Parrain enregistré'); rendre(); }
 };
 document.addEventListener('click', (ev) => { const el = ev.target.closest('[data-act]'); if (el && ACT[el.dataset.act]) ACT[el.dataset.act](el, ev); });
@@ -350,6 +386,7 @@ document.addEventListener('submit', (ev) => {
   try { const r = FORMS[form.dataset.form](new FormData(form), form); if (r && r.catch) r.catch(montrer); } catch (err) { montrer(err); }
 });
 document.addEventListener('change', (ev) => {
+  if (ev.target.dataset.change === 'src-nom') { const src = D.sourceCycle(ev.target.dataset.c); const l = src.matieres.slice(); const v = ev.target.value.trim(); if (v) { l[Number(ev.target.dataset.i)] = { ...l[Number(ev.target.dataset.i)], nom: v }; D.majMatieresSource(ev.target.dataset.c, l); toast('Matière renommée'); } }
   if (ev.target.dataset.change === 'imp-garder' && imp) { const b = imp.blocs.find((x) => x.matiere === ev.target.dataset.m); const c = b && b.chapitres.find((x) => x.id === ev.target.dataset.c); if (c) { c.exclu = !ev.target.checked; rendre(); } }
   if (ev.target.dataset.change === 'nom-fichier') { const fs = [...ev.target.files].map((f) => f.name); const sp = ev.target.parentNode.querySelector('[data-nom]'); if (sp && fs.length) sp.textContent = fs.join(', '); }
 });

@@ -318,3 +318,5 @@ pre.extrait{white-space:pre-wrap;font-size:12px;background:var(--fond);border-ra
 .trois-champs{display:grid;grid-template-columns:2fr 1fr 1.4fr;gap:10px}
 @media (max-width:520px){.trois-champs{grid-template-columns:1fr 1fr}.trois-champs label:first-child{grid-column:1/-1}}
 .bandeau-annee{display:flex;flex-direction:column;gap:6px;background:var(--doux);border:1.5px solid var(--bleu);border-radius:16px;padding:12px 14px}
+.mat-trouvee{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}
+.mat-trouvee .entree{min-height:40px}

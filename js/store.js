@@ -1,9 +1,9 @@
 // Couche de données de la DÉMO : tout est gardé dans le navigateur (localStorage).
 // En production, ces mêmes fonctions parleront au serveur (tour) et au Google Drive de chaque famille.
 // Seul ce fichier lit et écrit les données.
-import { OBJECTIFS, MATIERES, CYCLES, cycleDe } from './programme.js?v=14';
-import { PROGRAMMES } from './programmes-defaut.js?v=14';
-import { objectifsDepuis } from './echange.js?v=14';
+import { OBJECTIFS, MATIERES, CYCLES, cycleDe } from './programme.js?v=15';
+import { PROGRAMMES } from './programmes-defaut.js?v=15';
+import { objectifsDepuis } from './echange.js?v=15';
 
 const CLE = 'eam-demo-v6';
 const CLE_SESSION = 'eam-session-v1';
@@ -189,7 +189,9 @@ export function publierProgramme(niveau, blocs) {
 }
 // Étape 1 : le programme officiel chargé (un document par cycle, partagé par ses niveaux)
 export const sourceCycle = (cid) => cat().sources[cid] || null;
-export function majSourceCycle(cid, src) { if (src) cat().sources[cid] = { ...src, le: jour() }; else delete cat().sources[cid]; ecrire(); }
+const sansTexte = (ms) => (ms || []).map(({ id, nom, connue }) => ({ id, nom, connue })); // le texte de chaque matière est recalculé depuis le document
+export function majSourceCycle(cid, src) { if (src) cat().sources[cid] = { ...src, matieres: sansTexte(src.matieres), le: jour() }; else delete cat().sources[cid]; ecrire(); }
+export function majMatieresSource(cid, matieres) { const s = cat().sources[cid]; if (s) { s.matieres = sansTexte(matieres); ecrire(); } }
 
 // ---------- Année scolaire : pas de remise à zéro, chaque enfant passe à l'année suivante ----------
 export const anneeEnCours = () => lire().reglages.annee || anneeScolaire().nom;

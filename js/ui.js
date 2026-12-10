@@ -66,11 +66,11 @@ function chargerPdfJs() {
     document.head.appendChild(sc);
   });
 }
-export async function lignesDuPdf(fichier) {
+export async function lignesDuPdf(fichier, maxPages = 40) {
   const lib = await chargerPdfJs();
   const doc = await lib.getDocument({ data: await fichier.arrayBuffer() }).promise;
   const lignes = [];
-  for (let p = 1; p <= Math.min(doc.numPages, 40); p++) {
+  for (let p = 1; p <= Math.min(doc.numPages, maxPages); p++) {
     const page = await doc.getPage(p); const c = await page.getTextContent();
     const parY = new Map();
     for (const it of c.items) { if (!it.str || !it.str.trim()) continue; const y = Math.round(it.transform[5] / 3); if (!parY.has(y)) parY.set(y, []); parY.get(y).push(it); }

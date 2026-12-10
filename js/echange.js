@@ -1,8 +1,8 @@
 // Format d'échange des programmes (tour → « Programme ») : lecture tolérante des fichiers rendus par une IA,
 // conversion en chapitres de l'app, et fabrication du dossier à donner à une IA (étape 2).
 // Aucune IA dans l'app : ce fichier ne fait que lire, vérifier et écrire du texte.
-import { FORMAT, PROGRAMMES } from './programmes-defaut.js?v=14';
-import { cycleDe, nomNiveau } from './programme.js?v=14';
+import { FORMAT, PROGRAMMES } from './programmes-defaut.js?v=15';
+import { cycleDe, nomNiveau } from './programme.js?v=15';
 
 export const slug = (t) => String(t || 'x').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'x';
 
@@ -58,12 +58,45 @@ export function objectifsDepuis(niveau, matiere, chapitres) {
   });
 }
 
+// ---------- Étape 1 : trouver les matières dans le programme officiel (sans IA) ----------
+// On repère les titres de matières (liste des intitulés officiels, de la maternelle au collège, plus les matières de l'app),
+// puis chaque ligne du texte est rangée sous le dernier titre rencontré. Le parent de la tour vérifie et corrige la liste.
+const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+const INTITULES = [
+  ['mobiliser le langage dans toutes ses dimensions', 'langage'], ['agir s exprimer comprendre a travers l activite physique', 'physique'],
+  ['agir s exprimer comprendre a travers les activites artistiques', 'arts'], ['acquerir les premiers outils mathematiques', 'maths'],
+  ['construire les premiers outils pour structurer sa pensee', 'maths'], ['explorer le monde', 'monde'],
+  ['francais', 'francais'], ['mathematiques', 'maths'], ['langues vivantes etrangeres ou regionales', 'lv'], ['langues vivantes', 'lv'],
+  ['questionner le monde', 'qlm'], ['sciences et technologie', 'sciences'], ['histoire et geographie', 'histgeo'], ['histoire geographie', 'histgeo'],
+  ['sciences de la vie et de la terre', 'svt'], ['physique chimie', 'physchimie'], ['technologie', 'techno'],
+  ['arts plastiques', 'artsplast'], ['education musicale', 'musique'], ['histoire des arts', 'histoire-des-arts'],
+  ['education physique et sportive', 'eps'], ['enseignement moral et civique', 'emc'], ['enseignements artistiques', null]
+];
+export function detecterMatieres(texte, catalogue) {
+  const dico = INTITULES.slice();
+  for (const [id, m] of Object.entries(catalogue)) for (const n of [m.nom, m.long]) if (n && !dico.some(([k]) => k === norm(n))) dico.push([norm(n), id]);
+  dico.sort((a, b) => b[0].length - a[0].length); // le plus long d'abord (« langues vivantes étrangères… » avant « langues vivantes »)
+  const titre = (ligne) => {
+    const n = norm(ligne).replace(/^(\d+\s*)+/, '').replace(/^(volet\s*\d+\s*)/, '').replace(/\s*cycle\s*\d.*$/, '').trim();
+    if (!n || n.length > 70) return undefined;
+    const hit = dico.find(([k]) => n === k || (n.startsWith(k) && n.length <= k.length + 12));
+    return hit ? hit : undefined;
+  };
+  const trouvees = new Map(); let courante = null;
+  for (const ligne of String(texte).split('\n')) {
+    const t = titre(ligne);
+    if (t) { courante = t[1]; if (courante && !trouvees.has(courante)) trouvees.set(courante, { id: courante, nom: catalogue[courante] ? catalogue[courante].nom : ligne.trim().replace(/^\d+[.)\s]*/, ''), lignes: [] }); continue; }
+    if (courante && trouvees.has(courante)) trouvees.get(courante).lignes.push(ligne);
+  }
+  return [...trouvees.values()].map((m) => ({ id: m.id, nom: m.nom, connue: !!catalogue[m.id], texte: m.lignes.join('\n').trim() }));
+}
+
 // ---------- Étape 2 : le dossier à donner à une IA ----------
 const EXEMPLE = () => {
   const m = PROGRAMMES.CP.matieres.find((x) => x.matiere === 'maths');
   return JSON.stringify({ format: FORMAT, version: 1, niveau: 'CP', matiere: 'maths', chapitres: m.chapitres.slice(2, 4) }, null, 2);
 };
-export function consigne({ niveau, matiere, nomMatiere, description, existants, source }) {
+export function consigne({ niveau, matiere, nomMatiere, description, existants, source, partiel }) {
   const c = cycleDe(niveau);
   return `# Mission : écrire le programme de ${nomMatiere} pour le niveau ${nomNiveau(niveau)} (${c.nom})
 
@@ -75,7 +108,7 @@ Le programme complet de ${nomMatiere} pour une année de ${nomNiveau(niveau)}, d
 
 ## Règles sur le contenu
 1. Couvre TOUT le programme officiel ci-dessous pour ce niveau : chaque attendu de fin d'année donne au moins un chapitre. N'invente rien hors programme.
-2. Le programme officiel est écrit par CYCLE (${c.nom} : ${c.niveaux.map((n) => n[1]).join(', ')}). Garde seulement ce qui relève de ${nomNiveau(niveau)}, et répartis-le sur l'année (« periode » 1 à 5 : 1 = septembre-octobre, 5 = mai-juin).
+2. ${partiel ? `Le texte officiel ci-dessous est la partie « ${nomMatiere} », découpée automatiquement : s'il contient des morceaux d'une autre matière, ignore-les. ` : ''}Le programme officiel est écrit par CYCLE (${c.nom} : ${c.niveaux.map((n) => n[1]).join(', ')}). Garde seulement ce qui relève de ${nomNiveau(niveau)}, et répartis-le sur l'année (« periode » 1 à 5 : 1 = septembre-octobre, 5 = mai-juin).
 3. Un chapitre = UNE compétence qu'on travaille en 1 à 3 semaines. En général 6 à 14 chapitres pour la matière.
 4. « description » : 2 à 4 phrases simples pour le parent : l'objectif, comment s'y prendre à la maison, le matériel, l'erreur fréquente. Tu peux aller à la ligne avec \\n.
 ${c.id === 'c1' ? `5. MATERNELLE : l'enfant ne sait pas encore lire. Les « exercices » sont de petites ACTIVITÉS que le parent propose et observe (jeu, manipulation, comptine, geste, dessin), décrites pour le parent (« Il range 5 objets du plus petit au plus grand. »). 4 à 8 par chapitre.
@@ -93,6 +126,7 @@ Réponds UNIQUEMENT avec un objet JSON valide, sans aucun texte avant ou après,
   "version": 1,
   "niveau": "${niveau}",
   "matiere": "${matiere}",
+  "nom_matiere": "${nomMatiere}",
   "chapitres": [
     { "id": "identifiant-court-sans-espace", "theme": "Thème", "periode": 1, "titre": "Titre du chapitre", "description": "…", "exercices": ["…", "…"] }
   ]
@@ -116,7 +150,7 @@ Arrête-toi à la fin d'un chapitre et ferme correctement le JSON (] puis }). Qu
 ${description || ''}
 ${existants && existants.length ? `Chapitres déjà présents (à reprendre, compléter ou améliorer) :\n${existants.map((o) => `- ${o.titre}${o.exos.length ? ` (${o.exos.length} exercices)` : ''}`).join('\n')}` : 'Aucun chapitre pour l\'instant.'}
 
-## Programme officiel (Éducation nationale, ${c.nom})
+## Programme officiel (Éducation nationale, ${c.nom})${partiel ? ` : partie « ${nomMatiere} »` : ''}
 ${source ? source : `(Aucun document chargé à l'étape 1. Appuie-toi sur le programme officiel en vigueur du ${c.nom} publié sur eduscol.education.fr, pour la matière ${nomMatiere}.)`}
 `;
 }
