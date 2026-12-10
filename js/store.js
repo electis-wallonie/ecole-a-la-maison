@@ -1,7 +1,7 @@
 // Couche de données de la DÉMO : tout est gardé dans le navigateur (localStorage).
 // En production, ces mêmes fonctions parleront au serveur (tour) et au Google Drive de chaque famille.
 // Seul ce fichier lit et écrit les données.
-import { OBJECTIFS, MATIERES, cycleDe } from './programme.js?v=11';
+import { OBJECTIFS, MATIERES, cycleDe } from './programme.js?v=12';
 
 const CLE = 'eam-demo-v6';
 const CLE_SESSION = 'eam-session-v1';
@@ -315,7 +315,7 @@ export function statut(enfant, o) {
 export const prefs = (f) => ({ epreuveMatieres: [], enfantEtoiles: true, enfantLecture: true, enfantChoixLibre: true, ...f.preferences });
 export function epreuveDuJour(fam, enfant) {
   const sv = suivi(enfant.id);
-  if (fam.preferences.epreuve === 'choix' && sv.choix && objectif(enfant, sv.choix)) return objectif(enfant, sv.choix);
+  // L'épreuve du jour est toujours choisie par l'app (choix d'Oss) : plus de choix manuel.
   const ms = prefs(fam).epreuveMatieres || [];
   const liste = objectifsDe(enfant).filter((o) => !['valide', 'masque'].includes(statut(enfant, o)) && (!ms.length || ms.includes(o.matiere)));
   if (!liste.length) return null;
