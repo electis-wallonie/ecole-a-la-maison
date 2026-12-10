@@ -32,6 +32,7 @@ p{margin:0}
 .nav{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--gris);font-size:15px;font-weight:500;text-align:left;text-decoration:none}
 .nav[aria-current="page"]{background:var(--doux);color:var(--encre);font-weight:600}
 .sombre .nav{color:#C8D1E5} .sombre .nav[aria-current="page"]{background:rgba(255,255,255,.12);color:#fff}
+.pastille{display:inline-block;min-width:22px;padding:2px 7px;border-radius:999px;background:var(--jaune);color:var(--encre);font-size:12px;font-weight:800;text-align:center;line-height:1.4}
 .nav .pastille{margin-left:auto;min-width:22px;padding:2px 7px;border-radius:999px;background:var(--jaune);color:var(--encre);font-size:12px;font-weight:800;text-align:center}
 .side-bas{margin-top:auto;display:flex;flex-direction:column;gap:8px}
 .main{flex:1;min-width:0;padding:32px 40px 48px;display:flex;flex-direction:column;gap:18px;max-width:1180px}
@@ -195,8 +196,9 @@ input[type=checkbox]{accent-color:var(--bleu)}
 .carte-ex{min-height:58px;border-radius:12px;border:3px solid transparent;font-weight:700;font-size:14px;padding:8px 10px;text-align:center;display:flex;align-items:center;justify-content:center;line-height:1.25;cursor:pointer;overflow:hidden}
 .carte-ex span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .cartes.court .carte-ex{font-size:16px;font-weight:800}
-.k-n{background:var(--encre);color:#fff}
-.k-c{background:#fff;color:var(--encre);border-color:var(--encre)}
+/* Choix d'Oss : en cours = carte remplie, pas encore vu = carte vide */
+.k-n{background:#fff;color:var(--encre);border-color:var(--encre)}
+.k-c{background:var(--encre);color:#fff}
 .k-non{background:#fff;color:var(--encre);border-color:#F59E0B}
 .k-ok{background:var(--vert);color:#fff}
 .legende{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--gris)}
@@ -205,7 +207,7 @@ input[type=checkbox]{accent-color:var(--bleu)}
 .voile{position:fixed;inset:0;background:rgba(20,33,61,.45);display:flex;align-items:center;justify-content:center;z-index:40;padding:16px}
 .feuille{background:#fff;border-radius:20px;width:100%;max-width:520px;padding:22px;display:flex;flex-direction:column;gap:14px;max-height:90vh;overflow:auto}
 @media (max-width:900px){.voile{align-items:flex-end;padding:0}.feuille{border-radius:20px 20px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))}}
-.legende i.k-c{border-color:var(--encre)} .legende i.k-non{border-color:#F59E0B}
+.legende i.k-n{border-color:var(--encre)} .legende i.k-non{border-color:#F59E0B}
 
 /* Programme : ajout partout */
 .onglets a.ajout{border:1.5px dashed var(--bleu);color:var(--bleu);background:var(--doux)}
@@ -230,3 +232,25 @@ input:focus-visible+.pastille-c{outline:2px solid var(--bleu);outline-offset:2px
 .etapes-imp li::before{content:counter(e);display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--bord);color:var(--encre);font-size:12px}
 .etapes-imp li.ici{color:var(--encre)}.etapes-imp li.ici::before{background:var(--bleu);color:#fff}
 .etapes-imp li+li::after{content:none}
+
+/* Onglet École (choix d'Oss) : cartes des enfants avec Aujourd'hui / Progrès */
+.grille-enfants{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;align-items:start}
+@media (max-width:700px){.grille-enfants{grid-template-columns:1fr}}
+.carte-enfant{gap:14px}
+.deux-boutons{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gros-bouton{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;border:1.5px solid var(--bord);border-radius:16px;background:#fff;color:var(--encre);text-decoration:none;font-weight:700;font-size:17px;min-height:104px;transition:border-color .15s,background .15s}
+.gros-bouton svg{color:var(--bleu)}
+.gros-bouton small{font-weight:500;font-size:13px;color:var(--gris);line-height:1.3}
+.gros-bouton:hover{border-color:var(--bleu);background:var(--doux)}
+.gros-bouton .pastille{position:absolute;top:10px;right:10px}
+.carte-ajout{flex-direction:row;align-items:center;justify-content:center;gap:8px;min-height:120px;border:2px dashed var(--bord-f);background:transparent;color:var(--bleu-f);font-weight:700;font-size:16px;cursor:pointer;font-family:inherit}
+.carte-ajout:hover{border-color:var(--bleu);background:var(--doux)}
+.seg-liens{display:flex;width:100%;max-width:460px}
+.seg-liens a{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;color:var(--gris);font-size:15px;font-weight:600;text-decoration:none}
+.seg-liens a[aria-current="page"]{background:#fff;color:var(--encre);box-shadow:0 1px 3px rgba(20,33,61,.12)}
+.seg-liens .pastille{position:static}
+.onglets a.importer{background:var(--jaune);color:var(--encre);border-color:var(--jaune);display:inline-flex;align-items:center;gap:6px}
+.desc-chap{white-space:pre-line;font-size:15px;line-height:1.55;color:var(--encre);background:var(--fond);border-radius:12px;padding:12px 14px}
+.desc-chap summary{cursor:pointer;list-style:none;white-space:normal}
+.desc-chap summary::-webkit-details-marker{display:none}
+.desc-chap[open] summary{display:none}

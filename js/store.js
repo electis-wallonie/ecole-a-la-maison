@@ -1,7 +1,7 @@
 // Couche de données de la DÉMO : tout est gardé dans le navigateur (localStorage).
 // En production, ces mêmes fonctions parleront au serveur (tour) et au Google Drive de chaque famille.
 // Seul ce fichier lit et écrit les données.
-import { OBJECTIFS, MATIERES, cycleDe } from './programme.js?v=9';
+import { OBJECTIFS, MATIERES, cycleDe } from './programme.js?v=10';
 
 const CLE = 'eam-demo-v6';
 const CLE_SESSION = 'eam-session-v1';
@@ -39,6 +39,13 @@ function lire() {
   return etat;
 }
 function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch {} }
+// Sauvegarde dans un fichier (démo) : pour garder ou transmettre tout ce qui a été rempli
+export function exporter() { return JSON.stringify({ app: 'ecole-a-la-maison', le: new Date().toISOString(), etat: lire() }, null, 1); }
+export function restaurer(texte) {
+  const d = JSON.parse(texte); const e = d && d.etat;
+  if (!e || e.v !== 6 || !Array.isArray(e.familles)) throw new Error('Ce fichier n\'est pas une sauvegarde de l\'app.');
+  etat = e; ecrire();
+}
 export function toutEffacer() {
   try { localStorage.removeItem(CLE); localStorage.removeItem(CLE_SESSION); localStorage.removeItem(CLE_TOUR); } catch {}
   etat = null; lire();
@@ -333,20 +340,27 @@ export function chapitreEntier(eid, o, etatCible) {
 export function personnaliser(enfant, oid) {
   const o = objectif(enfant, oid); if (!o) return null;
   const id = ajouterObjectifPerso(enfant, { matiere: o.matiere, titre: o.titre, theme: o.theme, exos: o.exos.map((x) => x.t) });
-  const sv = suivi(enfant.id); const copie = sv.perso.find((x) => x.id === id); copie.source = oid;
+  const sv = suivi(enfant.id); const copie = sv.perso.find((x) => x.id === id); copie.source = oid; if (o.description) copie.description = o.description;
   o.exos.forEach((x, i) => { if (sv.exos[x.id]) sv.exos[copie.exos[i].id] = { ...sv.exos[x.id] }; });
   if (sv.choix === oid) sv.choix = id;
   if (!sv.masques.includes(oid)) sv.masques.push(oid); ecrire(); return id;
 }
 // Modifier un chapitre ou ses cartes : un chapitre officiel devient d'abord une copie de la famille (états gardés)
 const persoDe = (enfant, oid) => { const o = objectif(enfant, oid); if (!o) return null; return o.officiel ? personnaliser(enfant, oid) : oid; };
-export function renommerChapitre(enfant, oid, titre) { const id = persoDe(enfant, oid); const o = suivi(enfant.id).perso.find((x) => x.id === id); o.titre = titre; ecrire(); return id; }
+export function renommerChapitre(enfant, oid, titre) { return majChapitre(enfant, oid, { titre }); }
+export function majChapitre(enfant, oid, champs) {
+  const id = persoDe(enfant, oid); const o = suivi(enfant.id).perso.find((x) => x.id === id);
+  if (champs.titre) o.titre = champs.titre; if (champs.description !== undefined) o.description = champs.description; ecrire(); return id;
+}
 export function supprimerChapitre(enfant, oid) {
   const o = objectif(enfant, oid); const sv = suivi(enfant.id);
   if (o.officiel) { if (!sv.masques.includes(oid)) sv.masques.push(oid); } else sv.perso = sv.perso.filter((x) => x.id !== oid);
   ecrire();
 }
-export function ajouterChapitre(enfant, { matiere: m, titre, theme, cartes }) { return ajouterObjectifPerso(enfant, { matiere: m, titre, theme: theme || 'Mes chapitres', exos: cartes && cartes.length ? cartes : [] }); }
+export function ajouterChapitre(enfant, { matiere: m, titre, theme, cartes, description }) {
+  const id = ajouterObjectifPerso(enfant, { matiere: m, titre, theme: theme || 'Mes chapitres', exos: cartes && cartes.length ? cartes : [] });
+  if (description) { suivi(enfant.id).perso.find((x) => x.id === id).description = description; ecrire(); } return id;
+}
 export function ajouterCartes(enfant, oid, textes) {
   const id = persoDe(enfant, oid); const o = suivi(enfant.id).perso.find((x) => x.id === id);
   for (const t of textes) o.exos.push({ id: id + '-e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t });
