@@ -1,8 +1,8 @@
 // App de la famille : landing, inscription, clé, connexion, choix Parent / Enfant,
 // espace enfant, espace parent et vue spectateur. Routage par « # ».
-import * as D from './store.js?v=10';
-import { CYCLES, nomNiveau, cycleDe } from './programme.js?v=10';
-import { esc, logo, ic, etoile, toast, copier, lireAVoixHaute, avatar, lignesDuPdf, nettoyer } from './ui.js?v=10';
+import * as D from './store.js?v=11';
+import { CYCLES, nomNiveau, cycleDe } from './programme.js?v=11';
+import { esc, logo, ic, etoile, toast, copier, lireAVoixHaute, avatar, lignesDuPdf, nettoyer } from './ui.js?v=11';
 
 const M = (id) => D.matiere(id, D.session() ? D.famille(D.session().fid) : null);
 
@@ -61,7 +61,7 @@ function rendre() {
 }
 
 function barreDemo() {
-  return `<div class="demo-bar"><span>Démo (version 10) : les données restent sur cet appareil.</span><a href="tour/">Ouvrir la tour</a><button type="button" data-act="exporter">Sauvegarder</button><button type="button" data-act="reset">Tout remettre à zéro</button></div>`;
+  return `<div class="demo-bar"><span>Démo (version 11) : les données restent sur cet appareil.</span><a href="tour/">Ouvrir la tour</a><button type="button" data-act="exporter">Sauvegarder</button><button type="button" data-act="reset">Tout remettre à zéro</button></div>`;
 }
 
 // ---------- public ----------
@@ -626,41 +626,84 @@ let feuille = null; // fenêtre ouverte : { type: 'matiere' | 'matiere-edit' | '
 const nuancier = (sel) => `<div class="ligne" role="radiogroup" aria-label="Couleur">${COULEURS.map((c, i) => `<label style="cursor:pointer"><input type="radio" name="couleur" value="${c}" ${(sel ? c === sel : i === 0) ? 'checked' : ''} class="sr"><span class="pastille-c" style="background:${c}"></span></label>`).join('')}</div>`;
 const boutonTable = '<button class="lien" type="button" data-act="remplir-table" style="align-self:flex-start">Remplir avec une table (× ou +)</button>';
 
+// Progrès en 3 étapes (validé par Oss) : matières empilées → chapitres empilés → exercices du chapitre.
+// Chaque étape n'affiche que ce qu'il faut, avec un retour « ‹ » en haut.
+const CHEVRON = '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+const etatExo = (sv, x) => { const st = sv.exos[x.id]?.etat; return st === 'ok' ? 'ok' : st === 'c' ? 'c' : st === 'non' ? 'non' : 'n'; };
+const carres = (liste, grand) => `<span class="carres${grand ? ' grand' : ''}" aria-hidden="true">${liste.map((k) => `<i class="k-${k}"></i>`).join('')}</span>`;
+const pastilleEtat = (k) => k === 'ok' ? `<span class="etat-p ok">${ic('coche', 12, 3)} Validé</span>` : k === 'c' ? '<span class="etat-p c">En cours</span>' : '<span class="etat-p n">À commencer</span>';
+const sp = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
+
 function progres(q) {
-  const f = fam(); const e = enfantCourant();
-  const mats = e.matieres;
-  const m = q.get('m') && mats.includes(q.get('m')) ? q.get('m') : mats[0];
-  const lien = (ch) => '#/p/progres?' + new URLSearchParams({ m, ...ch }).toString();
-  const tete = `${teteEnfant('progres')}
-    <nav class="onglets" aria-label="Matières"><a href="#/p/importer?m=${m || ''}" class="importer">${ic('partager', 16, 2)} Importer</a><a href="#" data-act="feuille" data-type="matiere" class="ajout">+ Matière</a>${mats.map((x) => `<a href="#/p/progres?m=${x}" ${x === m ? 'aria-current="page"' : ''}><i class="point" style="background:${M(x).couleur};margin-right:6px"></i>${esc(M(x).nom)}</a>`).join('')}</nav>`;
-  if (!m) return tete + `<section class="carte center" style="align-items:center;padding:32px"><h2>Pas encore de matière pour ${esc(e.prenom)}</h2><p class="muted">Ajoutez une matière, ou importez directement un programme.</p>
-      <div class="ligne" style="justify-content:center"><button class="btn" type="button" data-act="feuille" data-type="matiere">+ Ajouter une matière</button><a class="btn blanc" href="#/p/importer">Importer un programme</a></div></section>`;
+  const e = enfantCourant();
+  const m = q.get('m') && e.matieres.includes(q.get('m')) ? q.get('m') : '';
+  if (!m) return progresMatieres(e);
   const tous = D.objectifsDe(e).filter((o) => o.matiere === m);
-  const visibles = tous.filter((o) => D.statut(e, o) !== 'masque'); const retires = tous.filter((o) => D.statut(e, o) === 'masque');
-  const mm = M(m);
-  const enteteMat = `<section class="carte" style="gap:6px;border-left:0"><div class="entre"><h2 class="ligne" style="gap:10px;font-size:20px;font-weight:700"><i class="point" style="background:${mm.couleur};width:14px;height:14px"></i>${esc(mm.long || mm.nom)}</h2>
-      <span class="ligne" style="flex-wrap:nowrap;gap:4px"><button class="btn blanc petit" type="button" data-act="feuille" data-type="matiere-edit" data-m="${m}">Modifier</button></span></div>
-      ${mm.description ? `<p class="small muted">${esc(mm.description)}</p>` : ''}</section>`;
-  if (!visibles.length) return tete + enteteMat + `<section class="carte center" style="align-items:center;padding:28px"><h2>Aucun chapitre dans ${esc(mm.nom)}</h2><p class="muted">Créez vos chapitres et leurs cartes à la main, importez un document, ou les deux.</p>
-      <div class="ligne" style="justify-content:center"><button class="btn" type="button" data-act="feuille" data-type="chapitre" data-m="${m}">+ Créer un chapitre</button><a class="btn blanc" href="#/p/importer?m=${m}">Importer (PDF ou liste)</a></div></section>${blocRetires(retires)}`;
-  const o = visibles.find((x) => x.id === q.get('o')) || visibles.find((x) => D.statut(e, x) !== 'valide') || visibles[0];
+  const visibles = tous.filter((o) => D.statut(e, o) !== 'masque');
+  const o = q.get('o') && visibles.find((x) => x.id === q.get('o'));
+  return o ? progresChapitre(e, m, o, visibles) : progresChapitres(e, m, visibles, tous.filter((x) => D.statut(e, x) === 'masque'));
+}
+function chapitresDe(e, m) { return D.objectifsDe(e).filter((o) => o.matiere === m && D.statut(e, o) !== 'masque'); }
+const etatChapitre = (e, o) => { const st = D.statut(e, o); return st === 'valide' ? 'ok' : st === 'afaire' ? 'n' : 'c'; };
+
+// Étape 1 : les matières empilées (un petit carré par chapitre)
+function progresMatieres(e) {
   const sv = D.suivi(e.id);
-  const etatDe = (x) => { const st = sv.exos[x.id]?.etat; return st === 'ok' ? 'ok' : st === 'c' ? 'c' : st === 'non' ? 'non' : 'n'; };
-  const nbOk = o.exos.filter((x) => etatDe(x) === 'ok').length;
+  const cartes = e.matieres.map((m) => {
+    const mm = M(m); const ch = chapitresDe(e, m); const et = ch.map((o) => etatChapitre(e, o));
+    const v = et.filter((k) => k === 'ok').length; const exos = ch.flatMap((o) => o.exos); const ok = exos.filter((x) => etatExo(sv, x) === 'ok').length;
+    const g = ch.length && v === ch.length ? 'ok' : et.some((k) => k !== 'n') ? 'c' : 'n';
+    return `<a class="carte-pile" href="#/p/progres?m=${m}">
+      <span class="entre"><span class="ligne" style="flex-wrap:nowrap;gap:10px"><i class="point" style="background:${mm.couleur};width:14px;height:14px"></i><span><strong class="t">${esc(mm.nom)}</strong><span class="s">${ch.length ? `${v} chapitre${v > 1 ? 's' : ''} validé${v > 1 ? 's' : ''} sur ${ch.length}` : 'Aucun chapitre pour l\'instant'}</span></span></span><span class="ligne" style="flex-wrap:nowrap;gap:6px">${pastilleEtat(g)}${CHEVRON}</span></span>
+      ${ch.length ? `<span class="entre" style="flex-wrap:nowrap">${carres(et, true)}<strong class="small" style="white-space:nowrap">${ok} / ${sp(exos.length, 'exercice')}</strong></span>` : ''}</a>`;
+  }).join('');
+  return `${teteEnfant('progres')}
+    <div class="pile-cartes">
+      <div class="entre"><h2>${sp(e.matieres.length, 'matière')}</h2><a class="btn jaune petit" href="#/p/importer">${ic('partager', 16, 2)} Importer</a></div>
+      ${e.matieres.length ? cartes : `<p class="muted">Pas encore de matière pour ${esc(e.prenom)} : ajoutez-en une, ou importez un programme.</p>`}
+      <button class="carte-pile ajout-pile" type="button" data-act="feuille" data-type="matiere">+ Matière</button>
+    </div>`;
+}
+
+// Étape 2 : les chapitres de la matière empilés (rappel des exercices en petits carrés)
+function progresChapitres(e, m, visibles, retires) {
+  const mm = M(m); const sv = D.suivi(e.id);
+  const v = visibles.filter((o) => etatChapitre(e, o) === 'ok').length;
+  const cartes = visibles.map((o) => {
+    const et = o.exos.map((x) => etatExo(sv, x)); const ok = et.filter((k) => k === 'ok').length;
+    return `<a class="carte-pile" href="#/p/progres?m=${m}&o=${o.id}">
+      <span class="entre"><span><span class="s" style="font-weight:600">${esc(o.theme)}</span><strong class="t" style="font-size:17px">${esc(o.titre)}</strong></span><span class="ligne" style="flex-wrap:nowrap;gap:6px">${pastilleEtat(etatChapitre(e, o))}${CHEVRON}</span></span>
+      ${o.exos.length ? `<span class="entre" style="flex-wrap:nowrap;align-items:flex-start">${carres(et)}<strong class="small" style="white-space:nowrap">${ok} / ${o.exos.length}</strong></span>` : '<span class="s">Pas encore d\'exercice</span>'}</a>`;
+  }).join('');
+  return `<a class="retour" href="#/p/progres">${ic('retour', 18)} ${esc(e.prenom)} · Progrès</a>
+    <header class="entre"><div class="ligne" style="flex-wrap:nowrap;gap:10px"><i class="point" style="background:${mm.couleur};width:16px;height:16px"></i><div><h1>${esc(mm.long || mm.nom)}</h1><span class="small muted">${visibles.length ? `${v} chapitre${v > 1 ? 's' : ''} validé${v > 1 ? 's' : ''} sur ${visibles.length}` : 'Aucun chapitre'}</span></div></div>
+      <button class="btn blanc petit" type="button" data-act="feuille" data-type="matiere-edit" data-m="${m}">Modifier</button></header>
+    <div class="pile-cartes">
+      <div class="ligne"><a class="btn jaune petit" href="#/p/importer?m=${m}">${ic('partager', 16, 2)} Importer</a></div>
+      ${cartes || '<p class="muted">Créez vos chapitres à la main ou importez un document : les deux se mélangent.</p>'}
+      <button class="carte-pile ajout-pile" type="button" data-act="feuille" data-type="chapitre" data-m="${m}">+ Chapitre</button>
+      ${blocRetires(retires)}
+    </div>`;
+}
+
+// Étape 3 : seulement les exercices du chapitre
+function progresChapitre(e, m, o, visibles) {
+  const f = fam(); const sv = D.suivi(e.id);
+  const nbOk = o.exos.filter((x) => etatExo(sv, x) === 'ok').length;
   const court = o.exos.length && o.exos.every((x) => x.t.length <= 14);
   const LIB = { n: 'Pas encore vu', c: 'En cours', non: 'À revoir', ok: 'Validé' };
-  return tete + enteteMat + `<nav class="onglets" aria-label="Chapitres"><a href="#" data-act="feuille" data-type="chapitre" data-m="${m}" class="ajout">+ Chapitre</a>${visibles.map((x) => `<a href="${lien({ o: x.id })}" ${x.id === o.id ? 'aria-current="page"' : ''} title="${esc(x.titre)}">${D.statut(e, x) === 'valide' ? '<span class="v">✓</span>' : ''}${esc(x.titre)}</a>`).join('')}</nav>
-    <section class="carte">
-      <div class="entre" style="align-items:flex-start"><div><span class="small muted" style="font-weight:600">${esc(o.theme)}${o.officiel ? ' · programme officiel' : ' · à vous'}</span><h2 style="font-size:20px;font-weight:700">${esc(o.titre)}</h2></div>
-        <span class="ligne" style="flex-wrap:nowrap"><strong style="white-space:nowrap">${nbOk} / ${o.exos.length}</strong><button class="btn blanc petit" type="button" data-act="feuille" data-type="chapitre-edit" data-o="${o.id}">Modifier</button></span></div>
+  return `<a class="retour" href="#/p/progres?m=${m}">${ic('retour', 18)} ${esc(M(m).nom)}</a>
+    <header class="entre" style="align-items:flex-start"><div><span class="small muted" style="font-weight:600">${esc(o.theme)} · chapitre ${visibles.indexOf(o) + 1} sur ${visibles.length}${o.officiel ? ' · programme officiel' : ''}</span><h1>${esc(o.titre)}</h1></div>
+      <button class="btn blanc petit" type="button" data-act="feuille" data-type="chapitre-edit" data-o="${o.id}">Modifier</button></header>
+    <section class="carte" style="max-width:760px">
       ${descChapitre(o)}
-      <div class="barre"><i style="width:${o.exos.length ? Math.round(nbOk / o.exos.length * 100) : 0}%;background:var(--vert)"></i></div>
+      <div class="entre" style="flex-wrap:nowrap"><div class="barre" style="flex:1"><i style="width:${o.exos.length ? Math.round(nbOk / o.exos.length * 100) : 0}%;background:var(--vert)"></i></div><strong style="white-space:nowrap">${nbOk} / ${o.exos.length}</strong></div>
       <div class="legende"><span><i class="k-ok"></i>Validé</span><span><i class="k-c"></i>En cours</span><span><i class="k-non"></i>À revoir</span><span><i class="k-n"></i>Pas encore vu</span></div>
-      <div class="cartes ${court || !o.exos.length ? 'court' : ''}">${o.exos.map((x) => `<button type="button" class="carte-ex k-${etatDe(x)}" data-act="carte" data-o="${o.id}" data-x="${x.id}" aria-label="${esc(x.t)} : ${LIB[etatDe(x)]}"><span>${esc(x.t)}</span></button>`).join('')}<button type="button" class="carte-ex carte-plus" data-act="feuille" data-type="cartes" data-o="${o.id}" aria-label="Ajouter des cartes">+</button></div>
+      <div class="cartes ${court || !o.exos.length ? 'court' : ''}">${o.exos.map((x) => `<button type="button" class="carte-ex k-${etatExo(sv, x)}" data-act="carte" data-o="${o.id}" data-x="${x.id}" aria-label="${esc(x.t)} : ${LIB[etatExo(sv, x)]}"><span>${esc(x.t)}</span></button>`).join('')}<button type="button" class="carte-ex carte-plus" data-act="feuille" data-type="cartes" data-o="${o.id}" aria-label="Ajouter des cartes">+</button></div>
       <p class="small muted">Touchez une carte pour la passer en cours ou validée (avec ses dates), modifier son texte ou la supprimer. « + » ajoute des cartes.</p>
+      <div class="deux-actions"><a class="btn" href="#/p/faire/${o.id}">Faire ensemble</a><button class="btn blanc" type="button" data-act="choisir-epreuve" data-o="${o.id}">${sv.choix === o.id && f.preferences.epreuve === 'choix' ? '✓ Épreuve du jour' : 'Épreuve du jour'}</button></div>
       <div class="ligne" style="gap:6px"><span class="small muted" style="font-weight:600">Tout le chapitre :</span><button class="choix" type="button" data-act="chapitre" data-o="${o.id}" data-v="ok" style="min-height:36px;font-size:13px">Tout valider</button><button class="choix" type="button" data-act="chapitre" data-o="${o.id}" data-v="c" style="min-height:36px;font-size:13px">Tout en cours</button><button class="choix" type="button" data-act="chapitre" data-o="${o.id}" data-v="n" style="min-height:36px;font-size:13px">Remettre à zéro</button></div>
-      <div class="ligne"><a class="btn petit" href="#/p/faire/${o.id}">Faire ensemble</a><button class="btn blanc petit" type="button" data-act="choisir-epreuve" data-o="${o.id}">${sv.choix === o.id && f.preferences.epreuve === 'choix' ? '✓ Épreuve du jour' : 'Épreuve du jour'}</button></div>
-    </section>${blocRetires(retires)}`;
+    </section>`;
 }
 function descChapitre(o) {
   const d = (o.description || '').trim(); if (!d) return '';
@@ -1099,7 +1142,7 @@ const FORMS = {
     else if (mode === 'existant') { o = D.ajouterCartes(ee(), fd.get('chapitre'), garder); }
     else { for (const t of garder) { const id = D.ajouterChapitre(ee(), { matiere: m, titre: t, theme: 'Importé', cartes: [] }); o = o || id; } }
     importLignes = null; majSession({ eid: e.id }); toast(garder.length + ' ligne' + (garder.length > 1 ? 's ajoutées' : ' ajoutée'));
-    aller('#/p/progres?' + new URLSearchParams({ m, o }).toString());
+    aller('#/p/progres?' + new URLSearchParams(mode === 'chapitres' ? { m } : { m, o }).toString());
   },
   exo(fd, form) { D.ajouterExercice(enfantCourant().id, form.dataset.o, String(fd.get('t') || '').trim()); toast('Exercice ajouté'); rendre(); },
   enfant(fd) { const f = fam(); const r = D.reglages(); if (r.enfantsMax && f.enfants.length >= r.enfantsMax) throw new Error('Nombre maximum d\'enfants atteint.'); D.ajouterEnfant(f.id, fd.get('prenom'), fd.get('niveau')); toast('Enfant ajouté'); rendre(); },
