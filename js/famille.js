@@ -1,8 +1,8 @@
 // App de la famille : landing, inscription, clé, connexion, choix Parent / Enfant,
 // espace enfant, espace parent et vue spectateur. Routage par « # ».
-import * as D from './store.js?v=12';
-import { CYCLES, nomNiveau, cycleDe } from './programme.js?v=12';
-import { esc, logo, ic, etoile, toast, copier, lireAVoixHaute, avatar, lignesDuPdf, nettoyer } from './ui.js?v=12';
+import * as D from './store.js?v=13';
+import { CYCLES, nomNiveau, cycleDe } from './programme.js?v=13';
+import { esc, logo, ic, etoile, toast, copier, lireAVoixHaute, avatar, lignesDuPdf, nettoyer } from './ui.js?v=13';
 
 const M = (id) => D.matiere(id, D.session() ? D.famille(D.session().fid) : null);
 
@@ -61,7 +61,7 @@ function rendre() {
 }
 
 function barreDemo() {
-  return `<div class="demo-bar"><span>Démo (version 12) : les données restent sur cet appareil.</span><a href="tour/">Ouvrir la tour</a><button type="button" data-act="exporter">Sauvegarder</button><button type="button" data-act="reset">Tout remettre à zéro</button></div>`;
+  return `<div class="demo-bar"><span>Démo (version 13) : les données restent sur cet appareil.</span><a href="tour/">Ouvrir la tour</a><button type="button" data-act="exporter">Sauvegarder</button><button type="button" data-act="reset">Tout remettre à zéro</button></div>`;
 }
 
 // ---------- public ----------
@@ -485,7 +485,7 @@ function historique() {
     ${jours.length ? jours.map((d) => { const se = (sv.seances || []).find((x) => x.le === d); const ex = sv.sessions.filter((x) => x.le === d);
       const ok = ex.reduce((a, x) => a + x.ok, 0), non = ex.reduce((a, x) => a + x.non, 0);
       const mats = se ? Object.entries(se.matieres).filter(([, v]) => v === 'oui').map(([m]) => M(m).nom) : [];
-      return `<section class="carte" style="gap:8px"><div class="entre"><strong>${D.dateLongue(d)}</strong>${se && se.duree ? `<span class="puce info">${se.duree} min</span>` : ''}</div>
+      return `<section class="carte" style="gap:8px"><div class="entre"><strong>${D.dateLongue(d)}</strong>${se && se.duree ? `<span class="puce info">${se.duree} min${se.prevu ? ' / ' + se.prevu + ' prévues' : ''}</span>` : ''}</div>
         ${mats.length ? `<div class="ligne" style="gap:6px">${mats.map((n) => `<span class="puce ok">✓ ${esc(n)}</span>`).join('')}</div>` : ''}
         ${ex.length ? `<span class="small muted">${ex.map((x) => esc(D.objectif(e, x.objectif)?.titre || '')).join(' · ')} — ${ok} réussi${ok > 1 ? 's' : ''}${non ? ', ' + non + ' pas encore' : ''}</span>` : ''}
         ${se && se.note ? `<p class="small">${esc(se.note)}</p>` : ''}</section>`; }).join('') : '<p class="muted">Aucune session pour l\'instant.</p>'}`;
@@ -501,6 +501,7 @@ function acquis() {
         <div class="barre"><i style="width:${cartes ? Math.round(cok / cartes * 100) : 0}%;background:${M(m).couleur}"></i></div>
         ${v.map((o) => `<div class="entre small"><span>✓ ${esc(o.titre)}</span><span class="muted">${D.dateCourte(fin(o))}</span></div>`).join('')}</section>`; }).join('')}</div>`;
 }
+const prevuDefaut = (e) => ((D.suivi(e.id).seances || []).find((y) => y.prevu) || {}).prevu || 10;
 function seance() {
   // Chemin aidé par l'app (choix d'Oss) : on choisit la matière, l'app propose tout de suite un exercice.
   const f = fam(); const e = enfantCourant(); const sv = D.suivi(e.id); const a = D.acces(f.id);
@@ -512,6 +513,11 @@ function seance() {
     ${rappelRdv(f, e)}
     ${a.bientot ? `<a class="bandeau orange" href="#/p/compte" style="text-decoration:none"><span>Votre accès se termine dans ${a.jours} jour${a.jours > 1 ? 's' : ''}.</span><strong>Voir</strong></a>` : ''}
     ${sv.aVerifier.length ? `<a class="bandeau-verif" href="#/p/verifier"><span><strong>${esc(e.prenom)} a fini ${sv.aVerifier.length} défi${sv.aVerifier.length > 1 ? 's' : ''}</strong><small>À vérifier ensemble</small></span><span class="btn jaune petit">Vérifier</span></a>` : ''}
+    ${minuteur(e)}
+    ${!d.depart && d.cumul ? `<div class="bilan-temps">${ic('horloge', 22, 2.2)}<span>Aujourd'hui : ${Math.max(1, Math.round(d.cumul / 60))} min passée${Math.round(d.cumul / 60) > 1 ? 's' : ''}<small>${d.prevu || 10} min prévues · gardé dans l'historique</small></span></div>` : ''}
+    <section class="carte" style="max-width:760px;gap:10px"><div class="ligne" style="gap:8px">${ic('horloge', 20, 2.2)}<h2>Combien de temps aujourd'hui ?</h2></div>
+      <div class="choix-duree">${[5, 10, 15, 20].map((v) => `<button type="button" data-act="prevu" data-v="${v}" aria-pressed="${(d.prevu || prevuDefaut(e)) === v}">${v} min</button>`).join('')}</div>
+      <span class="small muted">Le minuteur démarre quand vous touchez une matière. Modifiable à chaque session.</span></section>
     <form class="pile" data-form="seance" style="max-width:760px">
       <h2>Quelle matière aujourd'hui ?</h2>
       <div class="pile" style="gap:10px">${e.matieres.map((m) => { const v = d.matieres[m] || '';
@@ -520,12 +526,29 @@ function seance() {
           <span class="seg" role="group" aria-label="${esc(M(m).nom)}" style="flex-shrink:0"><button type="button" data-act="seance-m" data-m="${m}" data-v="oui" aria-pressed="${v === 'oui'}" aria-label="Travaillée aujourd'hui">✓</button><button type="button" data-act="seance-m" data-m="${m}" data-v="non" aria-pressed="${v === 'non'}" aria-label="Pas aujourd'hui">—</button></span>
           <input type="hidden" name="m-${m}" value="${v}"></div>`; }).join('')}</div>
       <p class="small muted">Touchez une matière : l'app vous propose tout de suite un exercice. ✓ travaillée aujourd'hui · — pas aujourd'hui.</p>
-      <div class="g2" style="gap:10px"><label class="champ"><span>Durée (minutes)</span><input class="entree" name="duree" type="number" min="0" max="600" value="${esc(d.duree)}" placeholder="ex. 20"></label>
-        <label class="champ"><span>Note</span><input class="entree" name="note" value="${esc(d.note)}" placeholder="ex. très concentré"></label></div>
+      <div><label class="champ"><span>Note</span><input class="entree" name="note" value="${esc(d.note)}" placeholder="ex. très concentré"></label></div>
       <button class="btn gros plein" type="submit">Enregistrer la session</button></form>
     <section class="carte" style="max-width:760px"><div class="entre"><h2>Cette semaine</h2><span class="small muted">Rendez-vous à ${esc(heureTexte(f.preferences.heure))}</span></div><div class="jours">${jours}</div></section>
     <p class="ligne small" style="gap:8px;font-weight:600"><a class="lien" href="#/p/historique">Historique</a><span class="muted">·</span><a class="lien" href="#/p/acquis">Acquis</a><span class="muted">·</span><a class="lien" href="#/p/enfant">Axe de travail</a></p>`;
 }
+
+// Minuteur (choix d'Oss) : décompte à partir de la durée choisie, purement informatif
+const mmss = (sec) => { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); };
+function minuteur(e) {
+  const d = D.seanceDuJour(e.id); if (!d || !d.depart) return '';
+  const total = (d.prevu || 10) * 60; const fin = d.depart + (total - (d.cumul || 0)) * 1000;
+  return `<div class="minuteur" role="timer" data-minuteur data-fin="${fin}" data-total="${total}" data-prevu="${d.prevu || 10}">${ic('horloge', 22, 2.2)}<span style="flex:1;min-width:0"><span class="m-t">Session du jour · ${d.prevu || 10} min</span><span class="m-b"><i></i></span></span><strong class="m-r">${mmss((fin - Date.now()) / 1000)}</strong></div>`;
+}
+function tictac() {
+  document.querySelectorAll('[data-minuteur]').forEach((el) => {
+    const reste = (Number(el.dataset.fin) - Date.now()) / 1000; const total = Number(el.dataset.total);
+    el.querySelector('.m-r').textContent = mmss(reste);
+    el.querySelector('.m-b i').style.width = Math.max(0, Math.min(100, reste / total * 100)) + '%';
+    const fini = reste <= 0; el.classList.toggle('fini', fini);
+    el.querySelector('.m-t').textContent = fini ? `Les ${el.dataset.prevu} minutes sont passées` : `Session du jour · ${el.dataset.prevu} min`;
+  });
+}
+setInterval(tictac, 1000);
 
 // L'app tire au hasard un exercice pas encore validé dans la matière (de préférence dans un chapitre en cours)
 function tirer(e, m, sauf) {
@@ -537,10 +560,12 @@ function tirer(e, m, sauf) {
 }
 function proposer(m, q) {
   const e = enfantCourant(); if (!e.matieres.includes(m)) return seance();
+  D.demarrerMinuteur(e.id);
   let o = q.get('o') && D.objectif(e, q.get('o')); let x = o && o.exos.find((y) => y.id === q.get('x'));
   if (!x) { const t = tirer(e, m); if (t) { [o, x] = t; history.replaceState(null, '', `#/p/proposer/${m}?o=${o.id}&x=${x.id}`); } }
   const mm = M(m);
   const tete = `<a class="retour" href="#/p/seance">${ic('retour', 18)} Session du jour</a>
+    ${minuteur(e)}
     <header class="ligne" style="gap:10px"><i class="point" style="background:${mm.couleur};width:16px;height:16px"></i><h1>${esc(mm.long || mm.nom)}</h1></header>`;
   if (!x) return tete + `<section class="carte center" style="max-width:600px;align-items:center;padding:28px"><h2>Tout est validé ou vide dans ${esc(mm.nom)}</h2><p class="muted">Ajoutez des chapitres et des exercices dans Ma progression.</p><a class="btn" href="#/p/progres?m=${m}">Ma progression</a></section>`;
   const court = x.t.length <= 20;
@@ -559,17 +584,19 @@ function exercice(oid, xid, q) {
   const court = x.t.length <= 20;
   if (r) {
     const ok = r === 'ok'; const nb = o.exos.filter((y) => etatExo(sv, y) === 'ok').length;
-    return `<div class="pile" style="max-width:520px;margin:0 auto;width:100%;align-items:center;text-align:center;padding-top:36px">
+    return `<div class="pile" style="max-width:520px;margin:0 auto;width:100%;align-items:center;text-align:center;padding-top:8px">
+      ${minuteur(e) ? `<div style="width:100%;text-align:left;margin-bottom:20px">${minuteur(e)}</div>` : '<div style="height:28px"></div>'}
       <span class="rondicone" style="background:${ok ? 'var(--vert)' : 'var(--orange-d)'};color:${ok ? '#fff' : 'var(--orange-t)'}">${ok ? ic('coche', 44, 2.6) : '<b style="font-size:40px">…</b>'}</span>
       <h1>${ok ? 'Bravo ' + esc(e.prenom) + ' !' : 'Pas encore, ce n\'est pas grave'}</h1>
       <p class="muted">« ${esc(x.t)} » ${ok ? 'est validé.' : 'sera reproposé dans quelques jours.'}<br>${esc(o.titre)} : ${nb} exercice${nb > 1 ? 's' : ''} sur ${o.exos.length}.</p>
       ${carres(o.exos.map((y) => etatExo(sv, y)), true)}
       <button class="btn gros plein" type="button" data-act="exo-suivant" data-o="${o.id}" data-x="${x.id}" style="margin-top:8px">Exercice suivant</button>
-      <a class="btn blanc gros plein" href="#/p/seance">M'arrêter là</a>
+      <button class="btn blanc gros plein" type="button" data-act="arreter">M'arrêter là</button>
       <p class="small muted">Vous décidez : un seul exercice suffit.</p></div>`;
   }
   return `<div class="pile" style="max-width:600px;margin:0 auto;width:100%">
     <div class="entre"><a class="retour" href="#/p/proposer/${o.matiere}?o=${o.id}&x=${x.id}">${ic('retour', 18)} ${esc(M(o.matiere).nom)}</a><span class="muted">Exercice ${i + 1} sur ${o.exos.length}</span></div>
+    ${minuteur(e)}
     <div class="etapes" style="grid-template-columns:repeat(${o.exos.length},minmax(0,1fr))">${o.exos.map((y, k) => `<i class="${etatExo(sv, y) === 'ok' ? 'on' : k === i ? 'ici' : ''}"></i>`).join('')}</div>
     <div><span class="small muted" style="font-weight:600">${esc(M(o.matiere).nom)} · ${esc(nomNiveau(e.niveau))}</span><h1>${esc(o.titre)}</h1></div>
     ${descChapitre(o)}
@@ -978,12 +1005,14 @@ const ACT = {
     nbEnfants = Math.max(1, (nbEnfants || Math.max(1, f.enfants.length)) - 1); rendre();
   },
   'suppr-matiere'(el) { if (confirm('Supprimer cette matière et ses objectifs pour tous vos enfants ?')) { D.supprimerMatierePerso(fam().id, el.dataset.id); rendre(); } },
+  prevu(el) { const e = enfantCourant(); D.majSeance(e.id, { prevu: Number(el.dataset.v) }); rendre(); },
+  arreter() { const e = enfantCourant(); const d = D.arreterMinuteur(e.id); if (d && d.cumul) toast(Math.max(1, Math.round(d.cumul / 60)) + ' min passées aujourd\'hui'); aller('#/p/seance'); },
   'autre-exo'(el) { const e = enfantCourant(); const t = tirer(e, el.dataset.m, el.dataset.x); if (!t) { toast('Pas d\'autre exercice à proposer'); return; } aller(`#/p/proposer/${el.dataset.m}?o=${t[0].id}&x=${t[1].id}`); },
   'exo-res'(el) {
     const e = enfantCourant(); const o = D.objectif(e, el.dataset.o); const ok = el.dataset.ok === '1';
     D.marquer(e.id, o, el.dataset.x, ok);
     const d = D.seanceDuJour(e.id) || { matieres: {}, duree: '', note: '' }; // la matière compte comme travaillée aujourd'hui
-    D.enregistrerSeance(e.id, { matieres: { ...d.matieres, [o.matiere]: 'oui' }, duree: d.duree, note: d.note });
+    D.majSeance(e.id, { matieres: { ...d.matieres, [o.matiere]: 'oui' } });
     aller(`#/p/exo/${o.id}/${el.dataset.x}?r=${ok ? 'ok' : 'non'}`);
   },
   'exo-suivant'(el) {
@@ -1100,7 +1129,8 @@ const FORMS = {
     const e = enfantCourant(); const matieres = {};
     for (const m of e.matieres) { const v = fd.get('m-' + m); if (v) matieres[m] = v; }
     if (!Object.values(matieres).includes('oui')) throw new Error('Cochez au moins une matière travaillée (✓).');
-    D.enregistrerSeance(e.id, { matieres, duree: Number(fd.get('duree')) || 0, note: String(fd.get('note') || '').trim() });
+    const t = D.arreterMinuteur(e.id) || D.seanceDuJour(e.id) || {};
+    D.majSeance(e.id, { matieres, note: String(fd.get('note') || '').trim(), duree: t.cumul ? Math.max(1, Math.round(t.cumul / 60)) : (t.duree || 0) });
     toast('Session enregistrée'); aller('#/p');
   },
   'nouvelle-matiere-perso'(fd, form) {

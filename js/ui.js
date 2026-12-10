@@ -24,6 +24,7 @@ const P = {
   cadenas: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   son: 'M4 9.5h4l5-4v13l-5-4H4zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11',
   coche: 'M5 12.5l4.5 4.5L19 7.5',
+  horloge: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 2M9 2h6',
   fleche: 'M5 12h14M13 6l6 6l-6 6',
   retour: 'M15 6l-6 6l6 6',
   plus: 'M12 5v14M5 12h14',

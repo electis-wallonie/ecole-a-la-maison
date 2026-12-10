@@ -288,3 +288,17 @@ a.carte-pile:hover{border-color:var(--bleu);box-shadow:0 2px 10px rgba(47,91,234
 .btn.vert{background:var(--vert);color:#fff;border-color:var(--vert)}
 .etapes i.on{background:var(--vert)}.etapes i.ici{background:var(--bleu)}
 @media (max-width:899px){html{scroll-padding-bottom:96px}}
+
+/* Minuteur de la session du jour (choix d'Oss) : informatif, ne bloque rien */
+.minuteur{display:flex;align-items:center;gap:10px;background:var(--encre);color:#fff;border-radius:14px;padding:10px 14px;max-width:760px;width:100%;box-sizing:border-box}
+.minuteur svg{color:var(--jaune);flex-shrink:0}
+.minuteur .m-t{display:block;font-size:12px;opacity:.85}
+.minuteur .m-b{display:block;height:6px;border-radius:99px;background:rgba(255,255,255,.2);margin-top:5px;overflow:hidden}
+.minuteur .m-b i{display:block;height:6px;border-radius:99px;background:var(--jaune);width:100%;transition:width 1s linear}
+.minuteur .m-r{font-size:22px;font-variant-numeric:tabular-nums}
+.minuteur.fini{background:var(--jaune);color:var(--encre)}.minuteur.fini svg{color:var(--encre)}.minuteur.fini .m-t{opacity:1;font-weight:700}.minuteur.fini .m-b{background:var(--encre)}
+.choix-duree{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.choix-duree button{height:44px;border-radius:999px;border:1.5px solid var(--bord);background:#fff;color:var(--encre);font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+.choix-duree button[aria-pressed="true"]{background:var(--encre);color:#fff;border-color:var(--encre)}
+.bilan-temps{display:flex;align-items:center;gap:10px;background:#DCFCE7;color:#166534;border-radius:14px;padding:12px 14px;font-weight:700;max-width:760px}
+.bilan-temps small{display:block;font-size:12px;font-weight:500}

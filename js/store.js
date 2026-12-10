@@ -1,7 +1,7 @@
 // Couche de données de la DÉMO : tout est gardé dans le navigateur (localStorage).
 // En production, ces mêmes fonctions parleront au serveur (tour) et au Google Drive de chaque famille.
 // Seul ce fichier lit et écrit les données.
-import { OBJECTIFS, MATIERES, cycleDe } from './programme.js?v=12';
+import { OBJECTIFS, MATIERES, cycleDe } from './programme.js?v=13';
 
 const CLE = 'eam-demo-v6';
 const CLE_SESSION = 'eam-session-v1';
@@ -399,6 +399,23 @@ export function enregistrerSeance(eid, { le = jour(), matieres, duree, note }) {
   const x = sv.seances.find((y) => y.le === le);
   if (x) Object.assign(x, { matieres, duree, note }); else sv.seances.unshift({ le, matieres, duree, note });
   sv.seances.sort((a, b) => (a.le < b.le ? 1 : -1)); ecrire();
+}
+// Minuteur de la session du jour (choix d'Oss) : durée prévue, départ, temps déjà passé
+export function majSeance(eid, ch) {
+  const sv = suivi(eid); sv.seances = sv.seances || []; const le = jour();
+  let x = sv.seances.find((y) => y.le === le);
+  if (!x) { x = { le, matieres: {}, duree: 0, note: '' }; sv.seances.unshift(x); }
+  Object.assign(x, ch); sv.seances.sort((a, b) => (a.le < b.le ? 1 : -1)); ecrire(); return x;
+}
+export const tempsPasse = (s) => Math.max(0, (s && s.cumul || 0) + (s && s.depart ? (Date.now() - s.depart) / 1000 : 0));
+export function demarrerMinuteur(eid) {
+  const s = seanceDuJour(eid); if (s && s.depart) return s;
+  const avant = (suivi(eid).seances || []).find((y) => y.prevu);
+  return majSeance(eid, { prevu: (s && s.prevu) || (avant && avant.prevu) || 10, depart: Date.now() });
+}
+export function arreterMinuteur(eid) {
+  const s = seanceDuJour(eid); if (!s || !s.depart) return s;
+  const t = tempsPasse(s); return majSeance(eid, { cumul: t, depart: null, duree: Math.max(1, Math.round(t / 60)) });
 }
 export function joursTravailles(eid) {
   const sv = suivi(eid);
