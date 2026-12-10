@@ -1,13 +1,14 @@
 // Tour de contrôle (Ultra-Admin) : familles, clés, parrainage, réglages. Pour le créateur seul.
 // Démo : même navigateur que l'app famille, donc mêmes données (localStorage).
-import * as D from './store.js?v=15';
-import { nomNiveau, CYCLES, cycleDe } from './programme.js?v=15';
-import { esc, logo, ic, toast, copier, lignesDuPdf } from './ui.js?v=15';
-import { lireProgramme, consigne, lisezMoi, zip, detecterMatieres, slug } from './echange.js?v=15';
+import * as D from './store.js?v=16';
+import { nomNiveau, CYCLES, cycleDe } from './programme.js?v=16';
+import { esc, logo, ic, toast, copier, lignesDuPdf } from './ui.js?v=16';
+import { lireProgramme, consigne, lisezMoi, zip, detecterMatieres, slug } from './echange.js?v=16';
 
 const $app = document.getElementById('app');
 let derniersCodes = [];
 let imp = null; // import en cours de vérification (étape 3)
+const cyclesOuverts = new Set(); // cycles dépliés dans Programme (tout est replié au départ)
 
 function route() { const [c, qs] = location.hash.replace(/^#\/?/, '').split('?'); return { p: c.split('/').filter(Boolean), q: new URLSearchParams(qs || '') }; }
 const aller = (h) => { if (location.hash === h) rendre(); else location.hash = h; };
@@ -22,7 +23,7 @@ function rendre() {
     case 'cles': html = pageCles(q); break;
     case 'parrainage': html = pageParrainage(); break;
     case 'reglages': html = pageReglages(); break;
-    case 'programme': html = p[1] ? pageNiveau(p[1], q) : pageProgrammes(); break;
+    case 'programme': html = p[1] === 'tuto' ? pageTuto() : p[1] ? pageNiveau(p[1], q) : pageProgrammes(); break;
     default: html = tableau(); actif = 'tableau';
   }
   $app.innerHTML = barre() + coque(actif, html);
@@ -173,13 +174,51 @@ function pageParrainage() {
 const pl = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
 const etatPuce = (st) => st.publie ? '<span class="puce ok">Rempli</span>' : st.chap > 0 ? '<span class="puce warn">À compléter</span>' : '<span class="puce off">Vide</span>';
 function pageProgrammes() {
-  return `<h1>Programme</h1>
-    <p class="muted" style="max-width:760px">Le programme que reçoivent les familles par défaut, niveau par niveau. Elles peuvent toujours le modifier, le compléter ou partir de zéro. Pour remplir un niveau : 1. le programme officiel, 2. le dossier à donner à une IA (ChatGPT, Claude…), 3. son fichier à importer ici.</p>
-    ${CYCLES.map((c) => `<section class="pile" style="gap:10px"><h2>${esc(c.groupe)} · ${esc(c.nom)}</h2>
-      <div class="grille-niveaux">${c.niveaux.map(([n, nom]) => { const st = D.etatNiveau(n);
-        return `<a class="carte-pile" href="#/programme/${n}"><span class="entre"><strong class="t">${esc(nom)}</strong>${etatPuce(st)}</span>
-          <span class="s">${pl(st.mats.length, 'matière')} · ${pl(st.chap, 'chapitre')} · ${pl(st.ex, 'exercice')}</span>
-          <span class="s">${st.publie ? `Publié le ${D.dateCourte(st.publie.le)} · ${st.publie.par === 'import' ? 'importé' : 'livré avec l\'app'}` : 'Programme de démarrage'}</span></a>`; }).join('')}</div></section>`).join('')}`;
+  return `<header class="entre" style="flex-wrap:wrap;gap:10px"><h1>Programme</h1><a class="btn jaune" href="#/programme/tuto">${ic('aide', 18, 2)} Comment ça marche ?</a></header>
+    <p class="muted" style="max-width:760px">Le programme que reçoivent les familles par défaut, classe par classe. Elles peuvent toujours le modifier, le compléter ou partir de zéro. Ouvrez un cycle, choisissez une classe, puis suivez les 3 étapes.</p>
+    <div class="pile" style="gap:10px;max-width:980px">${CYCLES.map((c) => { const sts = c.niveaux.map(([n]) => D.etatNiveau(n)); const remplis = sts.filter((x) => x.publie).length;
+      return `<details class="cycle" data-cycle="${c.id}" ${cyclesOuverts.has(c.id) ? 'open' : ''}><summary><span class="fleche" aria-hidden="true">${ic('suivant', 18, 2.4)}</span><span style="flex:1"><strong>${esc(c.nom)}</strong> <span class="muted">· ${esc(c.groupe)} (${c.niveaux.map((x) => x[0]).join(', ')})</span></span>
+        <span class="small muted">${remplis} rempli${remplis > 1 ? 's' : ''} sur ${c.niveaux.length}</span></summary>
+        <div class="grille-niveaux" style="padding:4px 0 6px">${c.niveaux.map(([n, nom], k) => { const st = sts[k];
+          return `<a class="carte-pile" href="#/programme/${n}"><span class="entre"><strong class="t">${esc(nom)}</strong>${etatPuce(st)}</span>
+            <span class="s">${pl(st.mats.length, 'matière')} · ${pl(st.chap, 'chapitre')} · ${pl(st.ex, 'exercice')}</span>
+            <span class="s">${st.publie ? `Publié le ${D.dateCourte(st.publie.le)} · ${st.publie.par === 'import' ? 'importé' : 'livré avec l\'app'}` : 'Programme de démarrage'}</span></a>`; }).join('')}</div></details>`; }).join('')}</div>`;
+}
+
+// ---------- Tuto illustré : charger un programme de A à Z ----------
+function pageTuto() {
+  const doigt = '<i class="tu-doigt" aria-hidden="true"></i>';
+  const fichier = (nom, cls = '') => `<span class="tu-fic ${cls}">${ic('doc', 14, 2)}${esc(nom)}</span>`;
+  const E = [
+    ['Ouvrez un cycle et choisissez la classe', 'Dans Programme, touchez la petite flèche d\'un cycle : ses classes apparaissent. Touchez la classe à remplir.',
+      `<div class="tu-ecran"><div class="tu-ligne">${ic('suivant', 12, 3)} <b>Cycle 1</b> <i>(PS, MS, GS)</i></div><div class="tu-ligne on">${ic('suivant', 12, 3)} <b>Cycle 2</b> <i>(CP, CE1, CE2)</i></div>
+        <div class="tu-cartes"><span class="tu-carte hl">CE1 <em>À compléter</em>${doigt}</span><span class="tu-carte">CE2 <em>À compléter</em></span></div><div class="tu-ligne">${ic('suivant', 12, 3)} <b>Cycle 3</b> <i>(CM1, CM2, 6e)</i></div></div>`],
+    ['Récupérez le programme officiel', 'Sur eduscol.education.fr, cherchez « programme cycle 2 » (ou le cycle de la classe) et téléchargez le PDF. Un seul PDF sert aux 3 classes du cycle.',
+      `<div class="tu-ecran"><div class="tu-nav"><span></span><b>eduscol.education.fr</b></div><div class="tu-l w8"></div><div class="tu-l w6"></div><div class="tu-pdf hl">${ic('doc', 22, 2)}<span>Programme du cycle 2<br><small>PDF</small></span>${doigt}</div></div>`],
+    ['Étape 1 : chargez le PDF', 'Dans la classe, étape 1 : touchez la zone en pointillés et choisissez le PDF. L\'app lit le texte, sans IA.',
+      `<div class="tu-ecran"><div class="tu-pas"><b class="on">1</b><b>2</b><b>3</b></div><div class="tu-depot hl">Toucher ici pour choisir le PDF${doigt}</div><span class="tu-btn">Charger le PDF</span></div>`],
+    ['Vérifiez les matières trouvées', 'L\'app repère les matières du programme. Renommez, retirez, ou ajoutez une matière oubliée. Ça prend dix secondes.',
+      `<div class="tu-ecran"><b class="tu-titre">Matières trouvées (5)</b>${['Français', 'Mathématiques', 'Questionner le monde', 'EPS'].map((m) => `<div class="tu-champ">${m}<em>Retirer</em></div>`).join('')}<div class="tu-champ vide hl">+ Ajouter une matière${doigt}</div></div>`],
+    ['Étape 2 : téléchargez le dossier', 'Un fichier par matière, avec tout ce que l\'IA doit savoir : les règles, le format exact, un exemple et la partie du programme de la matière.',
+      `<div class="tu-ecran"><div class="tu-pas"><b>1</b><b class="on">2</b><b>3</b></div><span class="tu-btn bleu hl">Télécharger le dossier (.zip)${doigt}</span><div class="tu-zip">${fichier('00-LISEZ-MOI.txt')}${fichier('01-CE1-francais-consigne.txt')}${fichier('02-CE1-maths-consigne.txt')}${fichier('03-CE1-qlm-consigne.txt')}</div></div>`],
+    ['Donnez chaque fichier à une IA', 'Ouvrez ChatGPT, Claude ou Gemini. Une conversation par matière : joignez le fichier (ou collez son texte). L\'IA répond par un texte qui commence par { : copiez-le ou enregistrez-le en .json. Réponse trop longue ? Écrivez « continue » : la suite va dans un 2e fichier.',
+      `<div class="tu-ecran tu-chat"><div class="tu-bulle moi">${fichier('02-CE1-maths-consigne.txt')}</div><div class="tu-bulle ia"><code>{ "format": "ecole-a-la-maison/programme",<br>&nbsp;&nbsp;"matiere": "maths",<br>&nbsp;&nbsp;"chapitres": [ … ] }</code></div><div class="tu-bulle moi hl">continue${doigt}</div></div>`],
+    ['Étape 3 : importez les réponses', 'Déposez tous les fichiers d\'un coup (ou collez une réponse). La tour vérifie tout, assemble les morceaux et vous montre chaque chapitre. Décochez ce qui ne vous plaît pas.',
+      `<div class="tu-ecran"><div class="tu-pas"><b>1</b><b>2</b><b class="on">3</b></div><div class="tu-depot">${fichier('francais.json')}${fichier('maths.json')}${fichier('maths-suite.json')}</div>${['Les nombres jusqu\'à 1000', 'Table de 2', 'Table de 5'].map((t, k) => `<div class="tu-coche"><i class="${k === 2 ? '' : 'on'}"></i>${t}</div>`).join('')}</div>`],
+    ['Publiez pour les familles', 'Toutes les familles de cette classe reçoivent le programme. Republier plus tard ne fait rien perdre : leur progression et leurs propres chapitres sont gardés.',
+      `<div class="tu-ecran"><span class="tu-btn bleu hl">Publier pour les familles${doigt}</span><div class="tu-tel"><b>Ma progression</b>${['Français', 'Mathématiques', 'Questionner le monde'].map((m, k) => `<span class="tu-mat"><i style="background:${['#2F5BEA', '#8B5CF6', '#16A34A'][k]}"></i>${m}</span>`).join('')}</div></div>`]
+  ];
+  return `<a class="retour" href="#/programme">${ic('retour', 18)} Programme</a>
+    <h1>Charger un programme, de A à Z</h1>
+    <p class="muted" style="max-width:760px">8 étapes, environ 15 minutes par classe. L'app n'a pas d'IA : c'est vous qui donnez les fichiers à l'IA de votre choix, puis vous rapportez ses réponses.</p>
+    <ol class="tuto">${E.map(([t, d, img], i) => `<li class="tu-etape"><span class="tu-num">${i + 1}</span><div class="tu-texte"><h2>${t}</h2><p>${d}</p></div><div class="tu-image" aria-hidden="true">${img}</div></li>`).join('')}</ol>
+    <section class="carte" style="max-width:980px"><h2>Bon à savoir</h2>
+      <ul class="tu-savoir"><li><b>Une conversation par matière</b> : l'IA est plus précise et ses réponses ne sont pas coupées.</li>
+        <li><b>Une réponse un peu abîmée passe quand même</b> (texte autour, balises de code, virgule en trop) : la tour la répare ou vous dit quoi corriger.</li>
+        <li><b>Sans PDF</b>, ça marche aussi : les matières sont celles de l'app et l'IA s'appuie sur le programme officiel qu'elle connaît.</li>
+        <li><b>Rien n'est jamais effacé chez les familles</b> : elles gardent leur progression et peuvent tout modifier à leur façon.</li>
+        <li>Le CP est déjà rempli : vous pouvez regarder ce que ça donne avant de commencer.</li></ul></section>
+    <a class="btn gros" href="#/programme" style="align-self:flex-start">C'est parti : choisir une classe</a>`;
 }
 function pageNiveau(n, q) {
   if (!cycleDe(n)) return '<p>Niveau inconnu.</p>';
@@ -187,7 +226,7 @@ function pageNiveau(n, q) {
   const M = (m) => D.matiere(m);
   const etapes = [[1, 'Le programme officiel'], [2, 'Préparer pour l\'IA'], [3, 'Importer le résultat']];
   const tete = `<a class="retour" href="#/programme">${ic('retour', 18)} Programme</a>
-    <header class="entre"><div><span class="muted">${esc(c.groupe)} · ${esc(c.nom)}</span><h1>${esc(nomNiveau(n))}</h1></div>${etatPuce(st)}</header>
+    <header class="entre"><div><span class="muted">${esc(c.groupe)} · ${esc(c.nom)}</span><h1>${esc(nomNiveau(n))}</h1></div><span class="ligne" style="gap:10px">${etatPuce(st)}<a class="lien" href="#/programme/tuto">Le tuto</a></span></header>
     <nav class="etapes-prog" aria-label="Étapes">${etapes.map(([k, l]) => `<a href="#/programme/${n}?e=${k}" ${k === e ? 'aria-current="step"' : ''}><b>${k}</b>${l}</a>`).join('')}</nav>`;
   if (e === 1) return tete + `<div class="g2">
     <section class="carte"><h2>Ce que l'app contient pour ${esc(nomNiveau(n))}</h2>
@@ -390,6 +429,7 @@ document.addEventListener('change', (ev) => {
   if (ev.target.dataset.change === 'imp-garder' && imp) { const b = imp.blocs.find((x) => x.matiere === ev.target.dataset.m); const c = b && b.chapitres.find((x) => x.id === ev.target.dataset.c); if (c) { c.exclu = !ev.target.checked; rendre(); } }
   if (ev.target.dataset.change === 'nom-fichier') { const fs = [...ev.target.files].map((f) => f.name); const sp = ev.target.parentNode.querySelector('[data-nom]'); if (sp && fs.length) sp.textContent = fs.join(', '); }
 });
+document.addEventListener('toggle', (ev) => { const d = ev.target; if (d.matches && d.matches('details[data-cycle]')) { if (d.open) cyclesOuverts.add(d.dataset.cycle); else cyclesOuverts.delete(d.dataset.cycle); } }, true);
 window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/cles')) derniersCodes = []; rendre(); });
 window.addEventListener('storage', () => { D.recharger(); rendre(); });
 rendre();

@@ -1,8 +1,8 @@
 // App de la famille : landing, inscription, clé, connexion, choix Parent / Enfant,
 // espace enfant, espace parent et vue spectateur. Routage par « # ».
-import * as D from './store.js?v=15';
-import { CYCLES, nomNiveau, cycleDe } from './programme.js?v=15';
-import { esc, logo, ic, etoile, toast, copier, lireAVoixHaute, avatar, lignesDuPdf, nettoyer } from './ui.js?v=15';
+import * as D from './store.js?v=16';
+import { CYCLES, nomNiveau, cycleDe } from './programme.js?v=16';
+import { esc, logo, ic, etoile, toast, copier, lireAVoixHaute, avatar, lignesDuPdf, nettoyer } from './ui.js?v=16';
 
 const M = (id) => D.matiere(id, D.session() ? D.famille(D.session().fid) : null);
 
@@ -61,7 +61,7 @@ function rendre() {
 }
 
 function barreDemo() {
-  return `<div class="demo-bar"><span>Démo (version 15) : les données restent sur cet appareil.</span><a href="tour/">Ouvrir la tour</a><button type="button" data-act="exporter">Sauvegarder</button><button type="button" data-act="reset">Tout remettre à zéro</button></div>`;
+  return `<div class="demo-bar"><span>Démo (version 16) : les données restent sur cet appareil.</span><a href="tour/">Ouvrir la tour</a><button type="button" data-act="exporter">Sauvegarder</button><button type="button" data-act="reset">Tout remettre à zéro</button></div>`;
 }
 
 // ---------- public ----------

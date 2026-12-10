@@ -320,3 +320,42 @@ pre.extrait{white-space:pre-wrap;font-size:12px;background:var(--fond);border-ra
 .bandeau-annee{display:flex;flex-direction:column;gap:6px;background:var(--doux);border:1.5px solid var(--bleu);border-radius:16px;padding:12px 14px}
 .mat-trouvee{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}
 .mat-trouvee .entree{min-height:40px}
+
+/* Tour → Programme : cycles repliables */
+details.cycle{background:#fff;border:1px solid var(--bord);border-radius:18px;padding:0 16px}
+details.cycle>summary{display:flex;align-items:center;gap:10px;padding:16px 0;cursor:pointer;list-style:none;font-size:16px}
+details.cycle>summary::-webkit-details-marker{display:none}
+details.cycle .fleche{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--doux);color:var(--bleu);transition:transform .2s}
+details.cycle[open] .fleche{transform:rotate(90deg)}
+details.cycle[open]>summary{border-bottom:1px solid #EEF1F8;margin-bottom:12px}
+details.cycle .grille-niveaux{padding-bottom:16px!important}
+/* Tuto illustré */
+.tuto{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px;max-width:980px;position:relative}
+.tu-etape{display:grid;grid-template-columns:44px 1fr 340px;gap:16px;align-items:center;background:#fff;border:1px solid var(--bord);border-radius:20px;padding:18px}
+@media (max-width:900px){.tu-etape{grid-template-columns:40px 1fr}.tu-image{grid-column:1/-1}}
+.tu-num{width:40px;height:40px;border-radius:50%;background:var(--bleu);color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px;align-self:start}
+.tu-texte h2{font-size:18px;font-weight:700;margin:4px 0 4px}.tu-texte p{color:var(--gris);line-height:1.5;margin:0}
+.tu-ecran{position:relative;background:var(--fond);border:1.5px solid var(--bord);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:7px;font-size:12px;min-height:150px;justify-content:center}
+.tu-ligne{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--bord);border-radius:10px;padding:7px 9px}.tu-ligne i{color:var(--gris);font-style:normal}
+.tu-ligne.on svg{transform:rotate(90deg)}.tu-ligne svg{color:var(--bleu)}
+.tu-cartes{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-left:14px}
+.tu-carte{position:relative;background:#fff;border:1px solid var(--bord);border-radius:10px;padding:8px;font-weight:700}.tu-carte em{display:block;font-style:normal;font-size:10px;color:#92400E;font-weight:600}
+.hl{outline:2.5px solid var(--jaune);outline-offset:2px;animation:tu-pulse 1.8s ease-in-out infinite}
+@keyframes tu-pulse{50%{outline-color:rgba(255,212,59,.35)}}
+@media (prefers-reduced-motion:reduce){.hl{animation:none}}
+.tu-doigt{position:absolute;right:-6px;bottom:-10px;width:22px;height:22px;border-radius:50%;background:rgba(20,33,61,.25);border:2px solid var(--encre)}
+.tu-nav{display:flex;gap:6px;align-items:center;background:#fff;border-radius:999px;padding:5px 10px;border:1px solid var(--bord)}.tu-nav span{width:8px;height:8px;border-radius:50%;background:var(--vert)}
+.tu-l{height:7px;border-radius:9px;background:#DDE2EE}.tu-l.w8{width:80%}.tu-l.w6{width:60%}
+.tu-pdf{position:relative;display:flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--bord);border-radius:10px;padding:8px;font-weight:700;color:#B91C1C}.tu-pdf small{color:var(--gris);font-weight:500}
+.tu-pas{display:flex;gap:5px}.tu-pas b{width:20px;height:20px;border-radius:50%;background:var(--bord);display:grid;place-items:center;font-size:11px}.tu-pas b.on{background:var(--bleu);color:#fff}
+.tu-depot{position:relative;border:2px dashed var(--bleu);background:var(--doux);border-radius:12px;padding:12px;text-align:center;color:var(--bleu-f);font-weight:700;display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
+.tu-btn{position:relative;align-self:flex-start;background:#fff;border:1.5px solid var(--bord);border-radius:999px;padding:7px 12px;font-weight:700}.tu-btn.bleu{background:var(--bleu);color:#fff;border-color:var(--bleu)}
+.tu-titre{font-size:13px}
+.tu-champ{position:relative;display:flex;justify-content:space-between;background:#fff;border:1px solid var(--bord);border-radius:9px;padding:6px 9px}.tu-champ em{font-style:normal;color:var(--rouge-t);font-weight:600}.tu-champ.vide{color:var(--bleu);font-weight:700;border-style:dashed}
+.tu-zip{display:flex;flex-direction:column;gap:4px}
+.tu-fic{display:inline-flex;align-items:center;gap:5px;background:#fff;border:1px solid var(--bord);border-radius:8px;padding:4px 7px;font-weight:600;color:var(--encre);font-size:11px}
+.tu-chat .tu-bulle{position:relative;max-width:88%;border-radius:12px;padding:7px 9px}.tu-bulle.moi{align-self:flex-end;background:var(--doux)}.tu-bulle.ia{align-self:flex-start;background:#fff;border:1px solid var(--bord)}.tu-bulle code{font-size:10.5px;color:var(--encre)}
+.tu-coche{display:flex;gap:7px;align-items:center;background:#fff;border-radius:8px;padding:5px 8px}.tu-coche i{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--encre)}.tu-coche i.on{background:var(--bleu);border-color:var(--bleu)}
+.tu-tel{align-self:center;width:150px;background:#fff;border:2px solid var(--encre);border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:5px}.tu-mat{display:flex;align-items:center;gap:6px;border:1px solid var(--bord);border-radius:8px;padding:5px 7px;font-weight:600}.tu-mat i{width:9px;height:9px;border-radius:50%}
+.tu-savoir{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;line-height:1.5}
+.tu-texte{align-self:center}.tu-texte h2{margin-top:0}
