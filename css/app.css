@@ -420,3 +420,11 @@ body.tour{background:#F4F6FB}
 .classe b{font-size:16px}.classe .ti{color:var(--gris)}
 @media (max-width:560px){.classe{grid-template-columns:96px 1fr 18px}.classe .etat-j{grid-column:2;grid-row:2}}
 .tour .etapes-prog a.fait b{background:#16A34A;color:#fff}
+
+.bandeau-tuto{display:flex;align-items:center;gap:16px;max-width:920px;box-sizing:border-box;background:var(--encre);color:#fff;border-radius:20px;padding:18px 20px;text-decoration:none}
+.bandeau-tuto strong{display:block;font-size:17px}
+.bandeau-tuto span span,.bandeau-tuto>span:nth-child(2)>span{display:block;font-size:13.5px;color:#C8D1E5;line-height:1.45;margin-top:2px}
+.bandeau-tuto .bt-i{width:48px;height:48px;border-radius:14px;background:var(--jaune);color:var(--encre);display:grid;place-items:center;flex-shrink:0}
+.bandeau-tuto .btn{flex-shrink:0;color:var(--encre)}
+.bandeau-tuto:hover .btn{filter:brightness(.96)}
+@media (max-width:640px){.bandeau-tuto{flex-wrap:wrap}.bandeau-tuto .btn{width:100%;justify-content:center}}
