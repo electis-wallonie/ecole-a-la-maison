@@ -1,8 +1,8 @@
 // Format d'échange des programmes (tour → « Programme ») : lecture tolérante des fichiers rendus par une IA,
 // conversion en chapitres de l'app, et fabrication du dossier à donner à une IA (étape 2).
 // Aucune IA dans l'app : ce fichier ne fait que lire, vérifier et écrire du texte.
-import { FORMAT, PROGRAMMES } from './programmes-defaut.js?v=18';
-import { cycleDe, nomNiveau } from './programme.js?v=18';
+import { FORMAT, PROGRAMMES } from './programmes-defaut.js?v=19';
+import { cycleDe, nomNiveau } from './programme.js?v=19';
 
 export const slug = (t) => String(t || 'x').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'x';
 

@@ -1,9 +1,9 @@
 // Tour de contrôle (Ultra-Admin) : familles, clés, parrainage, réglages. Pour l'administration seule.
 // Démo : même navigateur que l'app famille, donc mêmes données (localStorage).
-import * as D from './store.js?v=18';
-import { nomNiveau, CYCLES, cycleDe } from './programme.js?v=18';
-import { esc, logo, ic, toast, copier, lignesDuPdf } from './ui.js?v=18';
-import { lireProgramme, consigne, lisezMoi, zip, detecterMatieres, slug } from './echange.js?v=18';
+import * as D from './store.js?v=19';
+import { nomNiveau, CYCLES, cycleDe } from './programme.js?v=19';
+import { esc, logo, ic, toast, copier, lignesDuPdf } from './ui.js?v=19';
+import { lireProgramme, consigne, lisezMoi, zip, detecterMatieres, slug } from './echange.js?v=19';
 
 const $app = document.getElementById('app');
 const TI = {
@@ -214,8 +214,7 @@ const etatNiv = (n) => { const st = D.etatNiveau(n); const src = D.sourceCycle(c
   return { k: 'demarrer', l: 'À démarrer', p: st.chap ? 12 : 4 }; };
 const etatPuce = (st, n) => { const e = n ? etatNiv(n) : st.publie ? { k: 'pret', l: 'Prêt', p: 100 } : { k: 'demarrer', l: 'À démarrer', p: 8 }; return `<span class="etat-j ${e.k}"><i><i style="width:${e.p}%"></i></i>${e.l}</span>`; };
 function pageProgrammes() {
-  return `<header class="tete"><span class="muted">Le programme reçu par les familles, classe par classe</span><h1>Programme</h1></header>
-    <a class="bandeau-tuto" href="#/programme/tuto"><span class="bt-i">${ti('doc', 26)}</span><span style="flex:1;min-width:0"><strong>Comment charger un programme ?</strong><span>Le tuto illustré en 8 étapes : du PDF Éducol à la publication pour les familles. Environ 15 minutes par classe.</span></span><span class="btn jaune">Voir le tuto ${ti('chev', 18)}</span></a>
+  return `<header class="tete"><span class="muted">Le programme reçu par les familles, classe par classe</span><div class="titre-tuto"><h1>Programme</h1><a class="pill-tuto" href="#/programme/tuto">${ti('doc', 16)} Voir le tuto</a></div></header>
     <div class="pile" style="gap:12px;max-width:920px">${CYCLES.map((c) => { const prets = c.niveaux.filter(([n]) => D.etatNiveau(n).publie).length;
       return `<details class="cycle" data-cycle="${c.id}" ${cyclesOuverts.has(c.id) ? 'open' : ''}><summary><span class="fleche" aria-hidden="true">${ti('chev', 16)}</span><span style="flex:1"><strong>${esc(c.nom)}</strong> <span class="muted">· ${esc(c.groupe)} (${c.niveaux.map((x) => x[0]).join(', ')})</span></span>
         <span class="small muted">${prets} prêt${prets > 1 ? 's' : ''} sur ${c.niveaux.length}</span></summary>

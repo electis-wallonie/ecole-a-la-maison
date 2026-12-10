@@ -428,3 +428,9 @@ body.tour{background:#F4F6FB}
 .bandeau-tuto .btn{flex-shrink:0;color:var(--encre)}
 .bandeau-tuto:hover .btn{filter:brightness(.96)}
 @media (max-width:640px){.bandeau-tuto{flex-wrap:wrap}.bandeau-tuto .btn{width:100%;justify-content:center}}
+
+.titre-tuto{display:flex;align-items:center;gap:12px;flex-wrap:nowrap}
+.pill-tuto{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px;background:var(--jaune);color:var(--encre);font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap;box-shadow:0 0 0 0 rgba(255,212,59,.6);animation:pill-tuto 2.4s ease-out 3}
+.pill-tuto:hover{filter:brightness(.96)}
+@keyframes pill-tuto{0%{box-shadow:0 0 0 0 rgba(255,212,59,.7)}70%{box-shadow:0 0 0 10px rgba(255,212,59,0)}100%{box-shadow:0 0 0 0 rgba(255,212,59,0)}}
+@media (prefers-reduced-motion:reduce){.pill-tuto{animation:none}}

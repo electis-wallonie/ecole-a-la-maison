@@ -1,9 +1,9 @@
 // Couche de données de la DÉMO : tout est gardé dans le navigateur (localStorage).
 // En production, ces mêmes fonctions parleront au serveur (tour) et au Google Drive de chaque famille.
 // Seul ce fichier lit et écrit les données.
-import { OBJECTIFS, MATIERES, CYCLES, cycleDe } from './programme.js?v=18';
-import { PROGRAMMES } from './programmes-defaut.js?v=18';
-import { objectifsDepuis } from './echange.js?v=18';
+import { OBJECTIFS, MATIERES, CYCLES, cycleDe } from './programme.js?v=19';
+import { PROGRAMMES } from './programmes-defaut.js?v=19';
+import { objectifsDepuis } from './echange.js?v=19';
 
 const CLE = 'eam-demo-v6';
 const CLE_SESSION = 'eam-session-v1';
