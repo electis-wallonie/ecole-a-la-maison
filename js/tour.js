@@ -1,11 +1,25 @@
-// Tour de contrôle (Ultra-Admin) : familles, clés, parrainage, réglages. Pour le créateur seul.
+// Tour de contrôle (Ultra-Admin) : familles, clés, parrainage, réglages. Pour l'administration seule.
 // Démo : même navigateur que l'app famille, donc mêmes données (localStorage).
-import * as D from './store.js?v=16';
-import { nomNiveau, CYCLES, cycleDe } from './programme.js?v=16';
-import { esc, logo, ic, toast, copier, lignesDuPdf } from './ui.js?v=16';
-import { lireProgramme, consigne, lisezMoi, zip, detecterMatieres, slug } from './echange.js?v=16';
+import * as D from './store.js?v=17';
+import { nomNiveau, CYCLES, cycleDe } from './programme.js?v=17';
+import { esc, logo, ic, toast, copier, lignesDuPdf } from './ui.js?v=17';
+import { lireProgramme, consigne, lisezMoi, zip, detecterMatieres, slug } from './echange.js?v=17';
 
 const $app = document.getElementById('app');
+const TI = {
+  jour: ['<path d="M4 9.5 12 4l8 5.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/>', 16.5, 7],
+  familles: ['<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.3c1.7.7 2.7 2.3 3 4.7"/>', 19.5, 5],
+  ventes: ['<circle cx="8" cy="12" r="4"/><path d="M12 12h9M17.5 12v3M20.5 12v2"/>', 8, 12],
+  programme: ['<path d="M5 4.5h10.5L19 8v11.5H5z"/><path d="M15 4.5V8h4M8.5 12h7M8.5 15.5h5"/>', 8.5, 8.5],
+  reglages: ['<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', 15, 7],
+  cadeau: ['<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M4 13h16M12 9c-1.5-3-5-3-5-1s3 1 5 1c2 0 5 1 5-1s-3.5-2-5 1"/>'],
+  horloge: ['<circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 2"/>'], cle: ['<circle cx="8" cy="12" r="4"/><path d="M12 12h9M17.5 12v3"/>'],
+  drive: ['<path d="M8.5 4.5h7l5 8.5-3.5 6h-10L3.5 13z"/><path d="M8.5 4.5 13 13h7.5M7 19l4.5-8"/>'], cherche: ['<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>'],
+  plus: ['<path d="M12 5v14M5 12h14"/>'], chev: ['<path d="m9 6 6 6-6 6"/>'], coche: ['<path d="M5 12.5 10 17l9-9.5"/>'], doc: ['<path d="M7 3.5h7l4 4V20.5H7z"/><path d="M14 3.5v4h4M9.5 12.5h6M9.5 16h4"/>'],
+  dl: ['<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>'], up: ['<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14"/>'], sortir: ['<path d="M14 4.5h4.5v15H14M10 8l-4 4 4 4M6 12h9"/>']
+};
+const ti = (n, s = 20, actif = false) => { const [p, x, y] = TI[n] || TI.doc; return `<svg class="ti" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}${actif && x ? `<circle class="ti-p" cx="${x}" cy="${y}" r="2.3" stroke="none"/>` : ''}</svg>`; };
+const pl = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
 let derniersCodes = [];
 let imp = null; // import en cours de vérification (étape 3)
 const cyclesOuverts = new Set(); // cycles dépliés dans Programme (tout est replié au départ)
@@ -20,8 +34,9 @@ function rendre() {
   switch (actif) {
     case 'familles': html = familles(q); break;
     case 'famille': html = ficheFamille(p[1]); actif = 'familles'; break;
-    case 'cles': html = pageCles(q); break;
-    case 'parrainage': html = pageParrainage(); break;
+    case 'ventes': html = pageVentes(p[1], q); break;
+    case 'cles': html = pageVentes('cles', q); actif = 'ventes'; break;
+    case 'parrainage': html = pageVentes('parrainage', q); actif = 'ventes'; break;
     case 'reglages': html = pageReglages(); break;
     case 'programme': html = p[1] === 'tuto' ? pageTuto() : p[1] ? pageNiveau(p[1], q) : pageProgrammes(); break;
     default: html = tableau(); actif = 'tableau';
@@ -31,19 +46,29 @@ function rendre() {
 function barre() { return `<div class="demo-bar"><span>Démo de la tour · en vrai, elle est sur votre Cloudflare, à une adresse secrète.</span><a href="../">Ouvrir l'app des familles</a></div>`; }
 
 function connexion() {
-  return `<div class="page"><div class="col"><div class="center">${logo(64)}</div><h1 class="center">Tour de contrôle</h1><p class="muted center">Réservé au créateur de l'app.</p>
-    <form class="pile" data-form="ouvrir"><label class="champ"><span>Clé du créateur</span><input class="entree" name="cle" type="password" autofocus required></label><div class="erreur" data-erreur hidden></div><button class="btn gros plein" type="submit">Entrer</button></form>
-    <div class="encart-demo"><strong>Démo</strong><span>Clé du créateur : <b>demo</b></span></div></div></div>`;
+  return `<div class="page"><div class="col"><div class="center">${logo(64)}</div><h1 class="center">Tour de contrôle</h1><p class="muted center">Réservé à l'administration de l'app.</p>
+    <form class="pile" data-form="ouvrir"><label class="champ"><span>Clé d'administration</span><input class="entree" name="cle" type="password" autofocus required></label><div class="erreur" data-erreur hidden></div><button class="btn gros plein" type="submit">Entrer</button></form>
+    <div class="encart-demo"><strong>Démo</strong><span>Clé d'administration : <b>demo</b></span></div></div></div>`;
 }
 
+function aTraiter() {
+  const fs = D.familles();
+  const recl = D.reclamations().filter((x) => x.etat === 'demandee');
+  return [
+    ...recl.map((x) => { const f = D.famille(x.parrain); return { i: 'cadeau', t: `${esc(f.prenom)} ${esc(f.nom)} a ${x.filleuls.length} nouveau${x.filleuls.length > 1 ? 'x filleuls' : ' filleul'}`, d: 'Demande sa récompense de parrainage', b: 'Voir', h: '#/ventes/parrainage' }; }),
+    ...fs.filter((f) => D.acces(f.id).jamais).map((f) => ({ i: 'cle', t: `${esc(f.prenom)} ${esc(f.nom)} attend sa clé`, d: 'Inscrit le ' + D.dateCourte(f.creeLe) + ' · à créer quand il a payé', b: 'Créer la clé', h: '#/ventes?famille=' + f.id })),
+    ...fs.filter((f) => !f.drive && !D.acces(f.id).jamais).map((f) => ({ i: 'drive', t: `Google Drive de ${esc(f.prenom)} ${esc(f.nom)} déconnecté`, d: 'La sauvegarde ne se fait plus', b: 'Ouvrir', h: '#/famille/' + f.id })),
+    ...fs.filter((f) => D.acces(f.id).bientot).map((f) => ({ i: 'horloge', t: `L'accès de ${esc(f.prenom)} ${esc(f.nom)} finit bientôt`, d: 'Le ' + D.dateCourte(D.acces(f.id).jusqu) + ' · proposer un renouvellement', b: 'Ouvrir', h: '#/famille/' + f.id }))
+  ];
+}
 function coque(actif, contenu) {
-  const nb = D.reclamations().filter((x) => x.etat === 'demandee').length;
-  const items = [['tableau', 'Tableau de bord', 'Accueil', '#/', 'tableau'], ['familles', 'Familles', 'Familles', '#/familles', 'familles'], ['cles', 'Clés', 'Clés', '#/cles', 'cle'], ['parrainage', 'Parrainage', 'Parrains', '#/parrainage', 'coeur', nb], ['programme', 'Programme', 'Programme', '#/programme', 'progres'], ['reglages', 'Réglages', 'Réglages', '#/reglages', 'reglages']];
-  return `<div class="shell"><nav class="side sombre" aria-label="Navigation"><div class="marque">${logo(34)}<span>Tour de contrôle<small>${esc(D.reglages().nomApp)}</small></span></div>
-    ${items.map(([id, l, , h, i, n]) => `<a class="nav" href="${h}" ${id === actif ? 'aria-current="page"' : ''}>${ic(i)}<span>${l}</span>${n ? `<span class="pastille">${n}</span>` : ''}</a>`).join('')}
-    <div class="side-bas"><button class="nav" type="button" data-act="fermer">${ic('sortir')} Fermer la tour</button><div class="small" style="padding:12px;border-radius:10px;background:rgba(255,255,255,.06);color:#C8D1E5">Vous seul avez accès à cet espace.</div></div></nav>
+  const nb = aTraiter().length;
+  const items = [['tableau', 'Aujourd’hui', 'Aujourd’hui', '#/', 'jour', nb], ['familles', 'Familles', 'Familles', '#/familles', 'familles'], ['ventes', 'Ventes', 'Ventes', '#/ventes', 'ventes'], ['programme', 'Programme', 'Programme', '#/programme', 'programme'], ['reglages', 'Réglages', 'Réglages', '#/reglages', 'reglages']];
+  return `<div class="shell"><nav class="side sombre" aria-label="Navigation"><div class="marque">${logo(34)}<span>${esc(D.reglages().nomApp)}<small>Tour de contrôle</small></span></div>
+    ${items.map(([id, l, , h, i, n]) => `<a class="nav" href="${h}" ${id === actif ? 'aria-current="page"' : ''}>${ti(i, 20, id === actif)}<span>${l}</span>${n ? `<span class="pastille">${n}</span>` : ''}</a>`).join('')}
+    <div class="side-bas"><button class="nav" type="button" data-act="fermer">${ti('sortir')} Fermer la tour</button><div class="small side-note">Accès réservé à l'administration.</div></div></nav>
     <main class="main">${contenu}</main>
-    <nav class="tabbar sombre" aria-label="Navigation">${items.map(([id, , c, h, i]) => `<a href="${h}" ${id === actif ? 'aria-current="page"' : ''}>${ic(i, 22)}<span>${c}</span></a>`).join('')}</nav></div>`;
+    <nav class="tabbar sombre" aria-label="Navigation">${items.map(([id, , c, h, i]) => `<a href="${h}" ${id === actif ? 'aria-current="page"' : ''}>${ti(i, 22, id === actif)}<span>${c}</span></a>`).join('')}</nav></div>`;
 }
 
 const puceEtat = (f) => {
@@ -56,30 +81,37 @@ const puceEtat = (f) => {
 const puceDrive = (f) => (f.drive ? '<span class="puce ok">Connecté</span>' : D.acces(f.id).jamais ? '<span class="puce off">Pas encore</span>' : '<span class="puce bad">Déconnecté</span>');
 
 function tableau() {
-  const fs = D.familles(); const r = D.reglages(); const p = D.periode(r);
+  const fs = D.familles(); const r = D.reglages(); const p = D.periode(r); const mois = D.jour().slice(0, 7);
   const actives = fs.filter((f) => D.acces(f.id).actif).length;
-  const attente = fs.filter((f) => D.acces(f.id).jamais);
-  const ventes = D.cles().filter((k) => k.origine === 'achat' && k.creeLe.slice(0, 7) === D.jour().slice(0, 7)).length;
+  const nouvelles = fs.filter((f) => f.creeLe.slice(0, 7) === mois).length;
+  const ventes = D.cles().filter((k) => k.origine === 'achat' && k.creeLe.slice(0, 7) === mois);
+  const euros = ventes.reduce((t, k) => t + (parseFloat(String(k.prix).replace(',', '.')) || 0), 0);
+  const expirent = fs.filter((f) => D.acces(f.id).bientot).length;
+  const niveaux = ['PS', 'MS', 'GS', 'CP', 'CE1', 'CE2', 'CM1', 'CM2', '6e', '5e', '4e', '3e']; const prets = niveaux.filter((n) => D.etatNiveau(n).publie).length;
   const filleulsAn = fs.filter((f) => f.parrain && f.premiereActivation && f.premiereActivation >= p.debut && f.premiereActivation <= p.fin).length;
-  const recl = D.reclamations().filter((x) => x.etat === 'demandee');
-  const drives = fs.filter((f) => !f.drive && !D.acces(f.id).jamais);
-  const bientot = fs.filter((f) => D.acces(f.id).bientot);
-  const todo = [
-    ...recl.map((x) => [`Réclamation d'année offerte`, D.famille(x.parrain).prenom + ' ' + D.famille(x.parrain).nom + ' · ' + x.filleuls.length + ' filleuls validés', '#FFD43B', '#/parrainage']),
-    ...attente.map((f) => [`${esc(f.prenom)} ${esc(f.nom)} attend sa clé`, 'Inscrit le ' + D.dateCourte(f.creeLe) + (f.parrain ? ' · parrain : ' + f.parrain : ''), '#2F5BEA', '#/famille/' + f.id]),
-    ...drives.map((f) => [`Google Drive déconnecté`, esc(f.prenom) + ' ' + esc(f.nom) + ' · à reconnecter', '#E5484D', '#/famille/' + f.id]),
-    ...bientot.map((f) => [`Accès qui se termine bientôt`, esc(f.prenom) + ' ' + esc(f.nom) + ' · le ' + D.dateCourte(D.acces(f.id).jusqu), '#F59E0B', '#/famille/' + f.id])
-  ];
-  return `<header><span class="muted">${D.dateLongue(D.jour())}</span><h1>Tableau de bord</h1></header>
-    <div class="kpis">${[['Familles actives', actives, 'sur ' + fs.length + ' inscrites'], ['Attendent leur clé', attente.length, 'à contacter'], ['Clés vendues ce mois', ventes, 'générées en ' + D.jour().slice(0, 7)], ['Filleuls validés', filleulsAn, p.nom]].map(([l, v, s]) => `<div class="kpi"><span class="small muted" style="font-weight:600">${l}</span><b>${v}</b><span class="small muted">${s}</span></div>`).join('')}</div>
-    <section class="carte"><h2>À traiter</h2>${todo.length ? todo.map(([t, d, c, h]) => `<a class="obj" href="${h}" style="border-top:1px solid #EEF1F8;border-radius:0;align-items:center"><i class="point" style="background:${c}"></i><span style="flex:1"><strong>${t}</strong><br><span class="small muted">${d}</span></span><span class="muted">›</span></a>`).join('') : '<p class="muted">Rien à traiter. 👌</p>'}</section>`;
+  const todo = aTraiter();
+  const mois6 = Array.from({ length: 6 }, (_, i) => D.ajouterMois(mois + '-01', i - 5).slice(0, 7));
+  const parMois = mois6.map((m) => fs.filter((f) => f.creeLe.slice(0, 7) <= m).length); const max = Math.max(1, ...parMois);
+  const nomMois = (m) => ['Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'][Number(m.slice(5)) - 1];
+  const kpi = (i, l, v, s) => `<div class="kpi">${ti(i, 18)}<span class="kpi-l">${l}</span><b>${v}</b><span class="kpi-s">${s}</span></div>`;
+  return `<header class="entre tete"><div><span class="muted">${D.dateLongue(D.jour())}</span><h1>Bonjour</h1></div>
+      <div class="ligne"><form class="recherche" data-form="chercher" role="search"><label>${ti('cherche', 17)}<input name="q" placeholder="Chercher une famille…" aria-label="Chercher une famille"></label></form><a class="btn" href="#/ventes">${ti('plus', 18)} Créer une clé</a></div></header>
+    <div class="kpis">${kpi('familles', 'Familles actives', actives, nouvelles ? '+' + nouvelles + (nouvelles > 1 ? ' nouvelles' : ' nouvelle') + ' ce mois-ci' : 'sur ' + fs.length + (fs.length > 1 ? ' inscrites' : ' inscrite'))}${kpi('ventes', 'Ventes du mois', Math.round(euros) + ' €', ventes.length + (ventes.length > 1 ? ' clés vendues' : ' clé vendue'))}${kpi('horloge', 'Accès qui finissent', expirent, 'd’ici 30 jours')}${kpi('programme', 'Programmes prêts', prets + ' / ' + niveaux.length, prets ? 'classes prêtes pour les familles' : 'à préparer')}</div>
+    <div class="deux-col">
+      <section class="carte"><div class="entre"><h2>À traiter</h2><span class="small muted">${todo.length ? pl(todo.length, 'action') : ''}</span></div>
+        ${todo.length ? todo.map((x, k) => `<div class="action-l"><span class="action-i">${ti(x.i, 20)}</span><span style="flex:1;min-width:0"><strong>${x.t}</strong><span class="small muted" style="display:block">${x.d}</span></span><a class="btn ${k ? 'blanc' : ''} petit" href="${x.h}">${x.b}</a></div>`).join('') : `<div class="vide-ok">${ti('coche', 26)}<strong>Tout est à jour</strong><span class="small muted">Rien n'attend votre action.</span></div>`}</section>
+      <section class="carte"><div><h2>Familles inscrites</h2><span class="small muted">sur les 6 derniers mois</span></div>
+        <div class="barres">${mois6.map((m, k) => `<div><span>${parMois[k]}</span><i style="height:${Math.round(parMois[k] / max * 120) + 4}px" class="${k === 5 ? 'on' : ''}"></i><span>${nomMois(m)}</span></div>`).join('')}</div>
+        <div class="entre small" style="border-top:1px solid var(--bord);padding-top:10px"><span class="muted">Parrainage · ${esc(p.nom)}</span><strong>${filleulsAn + (filleulsAn > 1 ? ' filleuls validés' : ' filleul validé')}</strong></div></section>
+    </div>`;
 }
 
 function familles(q) {
-  const filtre = q.get('f') || 'toutes';
-  const fs = D.familles().filter((f) => { const a = D.acces(f.id); return filtre === 'toutes' || (filtre === 'actives' && a.actif) || (filtre === 'attente' && a.jamais) || (filtre === 'expirees' && !a.actif && !a.jamais); });
+  const filtre = q.get('f') || 'toutes'; const cherche = (q.get('q') || '').toLowerCase().trim();
+  const fs = D.familles().filter((f) => !cherche || (f.prenom + ' ' + f.nom + ' ' + f.id + ' ' + f.enfants.map((e) => e.prenom).join(' ')).toLowerCase().includes(cherche)).filter((f) => { const a = D.acces(f.id); return filtre === 'toutes' || (filtre === 'actives' && a.actif) || (filtre === 'attente' && a.jamais) || (filtre === 'expirees' && !a.actif && !a.jamais); });
   const n = (k) => D.familles().filter((f) => { const a = D.acces(f.id); return k === 'toutes' || (k === 'actives' && a.actif) || (k === 'attente' && a.jamais) || (k === 'expirees' && !a.actif && !a.jamais); }).length;
-  return `<header class="entre"><h1>Familles</h1></header>
+  return `<header class="entre tete"><div><span class="muted">${D.familles().length + (D.familles().length > 1 ? ' familles inscrites' : ' famille inscrite')}</span><h1>Familles</h1></div><form class="recherche" data-form="chercher" role="search"><label>${ti('cherche', 17)}<input name="q" value="${esc(q.get('q') || '')}" placeholder="Nom, identifiant, enfant…" aria-label="Chercher une famille"></label></form></header>
+    ${cherche ? `<p class="small">Recherche « ${esc(q.get('q'))} » · <a class="lien" href="#/familles">tout afficher</a></p>` : ''}
     <div class="ligne">${[['toutes', 'Toutes'], ['actives', 'Actives'], ['attente', 'Attendent leur clé'], ['expirees', 'Expirées']].map(([k, l]) => `<a class="choix" href="#/familles?f=${k}" aria-pressed="${k === filtre}">${l} · ${n(k)}</a>`).join('')}</div>
     <div class="table"><table><thead><tr><th>Famille</th><th class="cache-tel">Enfants</th><th class="cache-tel">Accès jusqu'au</th><th class="cache-tel">Google Drive</th><th class="cache-tel">Parrain</th><th>État</th></tr></thead><tbody>
     ${fs.map((f) => { const a = D.acces(f.id); return `<tr class="clic" data-act="aller" data-h="#/famille/${f.id}"><td><strong>${esc(f.prenom)} ${esc(f.nom)}</strong><br><span class="small muted">${esc(f.id)}</span></td>
@@ -93,7 +125,7 @@ function ficheFamille(id) {
   const parrainModifiable = !f.premiereActivation;
   return `<a class="retour" href="#/familles">${ic('retour', 18)} Familles</a>
     <div class="entre"><h1>${esc(f.prenom)} ${esc(f.nom)}</h1>${puceEtat(f)}</div>
-    ${a.jamais ? `<div class="bandeau"><span><strong>Cette famille attend sa clé.</strong><br><span class="small">Quand elle vous a payé sur WhatsApp, générez sa clé et envoyez-la-lui.</span></span><a class="btn sombre petit" href="#/cles?famille=${f.id}">Générer une clé</a></div>` : ''}
+    ${a.jamais ? `<div class="bandeau"><span><strong>Cette famille attend sa clé.</strong><br><span class="small">Quand elle vous a payé sur WhatsApp, générez sa clé et envoyez-la-lui.</span></span><a class="btn petit" href="#/ventes?famille=${f.id}">Créer la clé</a></div>` : ''}
     <div class="g2"><div class="pile">
       <section class="carte"><h2>Contact</h2><div class="kv"><span class="muted">Identifiant</span><span class="mono">${esc(f.id)}</span></div><div class="kv"><span class="muted">Téléphone</span><span>${esc(f.tel)}</span></div><div class="kv"><span class="muted">Inscrit le</span><span>${D.dateCourte(f.creeLe)}</span></div>
         <a class="btn blanc petit" href="https://wa.me/${esc(String(f.tel).replace(/\D/g, '').replace(/^0/, '33'))}" target="_blank" rel="noopener" style="align-self:flex-start">Écrire sur WhatsApp</a></section>
@@ -104,7 +136,7 @@ function ficheFamille(id) {
           <button class="btn blanc petit" type="button" data-act="drive" data-id="${f.id}">${f.drive ? 'Déconnecter' : 'Connecter le Drive'}</button></div></section>
       <section class="carte"><h2>Enfants</h2>${f.enfants.length ? f.enfants.map((e) => `<div class="kv"><span>${esc(e.prenom)}</span><span class="muted">${esc(nomNiveau(e.niveau))} · ${e.programme === 'perso' ? 'objectifs perso' : 'programme officiel'}</span></div>`).join('') : '<p class="muted small">Pas encore d\'enfant : la famille les ajoute à la première installation, après sa clé.</p>'}</section>
     </div><div class="pile">
-      <section class="carte"><div class="entre"><h2>Clés</h2><a class="lien" href="#/cles?famille=${f.id}">Nouvelle clé</a></div>
+      <section class="carte"><div class="entre"><h2>Clés</h2><a class="lien" href="#/ventes?famille=${f.id}">Nouvelle clé</a></div>
         ${a.jusqu ? `<div class="kv"><span class="muted">Accès</span><span>${D.dateCourte(a.debut)} → ${D.dateCourte(a.jusqu)}</span></div>` : ''}
         ${ks.length ? ks.map((k) => `<div class="entre small" style="padding:6px 0;border-top:1px solid #EEF1F8"><span class="mono">${esc(k.code)}</span><span class="muted">${D.dateCourte(k.du)} → ${D.dateCourte(k.au)}</span><span>${esc(k.prix || '')}</span>${puceCle(k)}</div>`).join('') : '<p class="muted small">Aucune clé.</p>'}</section>
       <section class="carte"><h2>Parrain</h2>
@@ -124,14 +156,18 @@ function dates(type, base = D.jour()) {
   const m = { m1: 1, m2: 2, m3: 3, m6: 6, a1: 12 }[type];
   return m ? [base, D.ajouterMois(base, m)] : null;
 }
+function pageVentes(onglet, q) {
+  const nb = D.reclamations().filter((x) => x.etat === 'demandee').length;
+  const tabs = `<nav class="seg-tour" aria-label="Ventes"><a href="#/ventes" ${onglet !== 'parrainage' ? 'aria-current="page"' : ''}>${ti('cle', 17)} Clés</a><a href="#/ventes/parrainage" ${onglet === 'parrainage' ? 'aria-current="page"' : ''}>${ti('cadeau', 17)} Parrainage${nb ? ` <span class="pastille">${nb}</span>` : ''}</a></nav>`;
+  return `<header class="tete"><span class="muted">Les clés que vous vendez et les années offertes par le parrainage</span><h1>Ventes</h1></header>${tabs}${onglet === 'parrainage' ? pageParrainage() : pageCles(q)}`;
+}
 function pageCles(q) {
   const r = D.reglages(); const fid = q.get('famille') || ''; const filtre = q.get('f') || 'toutes';
   const type = q.get('d') || r.dureeDefaut || 'scolaire';
   const [du, au] = dates(type) || [q.get('du') || D.jour(), q.get('au') || D.ajouterMois(D.jour(), 12)];
   const ks = D.cles().filter((k) => filtre === 'toutes' || D.etatCle(k) === filtre || (filtre === 'en-cours' && D.etatCle(k) === 'a-venir'));
   const durees = [['libre', 'Dates libres'], ['scolaire', 'Année scolaire'], ['m1', '1 mois'], ['m2', '2 mois'], ['m3', '3 mois'], ['m6', '6 mois'], ['a1', '1 an']];
-  return `<header class="entre"><h1>Clés</h1></header>
-    ${derniersCodes.length ? `<div class="bandeau vert"><span><strong>${derniersCodes.length > 1 ? derniersCodes.length + ' clés créées' : 'Clé créée'}</strong><br>${derniersCodes.map((c) => `<span class="mono">${esc(c)}</span>`).join('<br>')}</span><button class="btn blanc petit" type="button" data-act="copier" data-t="${esc(derniersCodes.join('\n'))}">Copier</button></div>` : ''}
+  return `${derniersCodes.length ? `<div class="bandeau vert"><span><strong>${derniersCodes.length > 1 ? derniersCodes.length + ' clés créées' : 'Clé créée'}</strong><br>${derniersCodes.map((c) => `<span class="mono">${esc(c)}</span>`).join('<br>')}</span><button class="btn blanc petit" type="button" data-act="copier" data-t="${esc(derniersCodes.join('\n'))}">Copier</button></div>` : ''}
     <div class="pile" style="gap:18px">
       <form class="carte" data-form="cles" style="max-width:760px">
         <h2>Nouvelle clé</h2>
@@ -144,7 +180,7 @@ function pageCles(q) {
         <button class="btn gros plein" type="submit">Générer</button>
       </form>
       <div class="pile">
-        <div class="ligne">${[['toutes', 'Toutes'], ['libre', 'Libres'], ['en-cours', 'En cours'], ['expiree', 'Expirées'], ['revoquee', 'Annulées']].map(([k, l]) => `<a class="choix" href="#/cles?f=${k}" aria-pressed="${k === filtre}" style="min-height:36px;font-size:13px">${l}</a>`).join('')}</div>
+        <div class="ligne">${[['toutes', 'Toutes'], ['libre', 'Libres'], ['en-cours', 'En cours'], ['expiree', 'Expirées'], ['revoquee', 'Annulées']].map(([k, l]) => `<a class="choix" href="#/ventes?f=${k}" aria-pressed="${k === filtre}" style="min-height:36px;font-size:13px">${l}</a>`).join('')}</div>
         <div class="table"><table><thead><tr><th>Clé</th><th>Famille</th><th class="cache-tel">Validité</th><th class="cache-tel">Prix</th><th>État</th><th></th></tr></thead><tbody>
         ${ks.map((k) => { const f = k.famille && D.famille(k.famille); return `<tr><td class="mono" style="font-size:13px;white-space:nowrap">${esc(k.code)}</td><td>${f ? esc(f.prenom + ' ' + f.nom) : '<span class="muted">—</span>'}</td><td class="cache-tel small" style="white-space:nowrap">${D.dateCourte(k.du)} → ${D.dateCourte(k.au)}</td><td class="cache-tel" style="white-space:nowrap">${esc(k.prix || '')}</td><td>${puceCle(k)}</td>
           <td><span class="ligne" style="flex-wrap:nowrap"><button class="lien" type="button" data-act="copier" data-t="${esc(k.code)}">Copier</button>${!k.revoquee ? `<button class="lien" type="button" data-act="revoquer" data-c="${esc(k.code)}" style="color:var(--rouge-t)">Annuler</button>` : ''}</span></td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">Aucune clé.</td></tr>'}
@@ -157,8 +193,7 @@ function pageParrainage() {
   const r = D.reglages(); const p = D.periode(r);
   const recl = D.reclamations();
   const parrains = [...new Set(D.familles().map((f) => f.parrain).filter(Boolean))].map((id) => ({ f: D.famille(id), pr: D.parrainage(id) })).filter((x) => x.f);
-  return `<h1>Parrainage</h1>
-    <div class="bandeau bleu"><span><strong>Règle actuelle :</strong> ${r.seuil} nouveau${r.seuil > 1 ? 'x' : ''} filleul${r.seuil > 1 ? 's' : ''} sur la période (${esc(p.nom)}) = ${r.recompenseMois % 12 === 0 ? r.recompenseMois / 12 + ' an' + (r.recompenseMois > 12 ? 's' : '') : r.recompenseMois + ' mois'} offert · ${r.maxParPeriode ? r.maxParPeriode + ' récompense' + (r.maxParPeriode > 1 ? 's' : '') + ' max par période' : 'sans limite'} · validation ${r.validationManuelle ? 'par vous' : 'automatique'}${r.affiliationActive ? '' : ' · <b>parrainage désactivé</b>'}</span><a class="btn blanc petit" href="#/reglages">Modifier</a></div>
+  return `<div class="bandeau bleu"><span><strong>Règle actuelle :</strong> ${r.seuil} nouveau${r.seuil > 1 ? 'x' : ''} filleul${r.seuil > 1 ? 's' : ''} sur la période (${esc(p.nom)}) = ${r.recompenseMois % 12 === 0 ? r.recompenseMois / 12 + ' an' + (r.recompenseMois > 12 ? 's' : '') : r.recompenseMois + ' mois'} offert · ${r.maxParPeriode ? r.maxParPeriode + ' récompense' + (r.maxParPeriode > 1 ? 's' : '') + ' max par période' : 'sans limite'} · validation ${r.validationManuelle ? 'par vous' : 'automatique'}${r.affiliationActive ? '' : ' · <b>parrainage désactivé</b>'}</span><a class="btn blanc petit" href="#/reglages">Modifier</a></div>
     <p class="small muted">Un filleul compte quand il active sa première clé achetée. Il ne compte qu'une fois : un renouvellement ne compte plus.</p>
     ${recl.filter((x) => x.etat === 'demandee').map((x) => { const f = D.famille(x.parrain); return `<section class="bandeau" style="flex-wrap:wrap"><span><span class="small" style="color:var(--jaune-t);font-weight:700">Réclamation à traiter</span><br><strong>${esc(f.prenom)} ${esc(f.nom)} demande sa récompense</strong><br><span class="small">Filleuls validés en ${esc(x.periode)} : ${x.filleuls.map((id) => esc(D.famille(id)?.prenom + ' ' + D.famille(id)?.nom)).join(', ')}</span></span>
       <span class="ligne"><button class="btn petit" type="button" data-act="accorder" data-id="${x.id}">Accorder</button><button class="btn blanc petit" type="button" data-act="refuser" data-id="${x.id}">Refuser</button></span></section>`; }).join('')}
@@ -171,18 +206,19 @@ function pageParrainage() {
 }
 
 // ---------- Programme : les programmes par défaut, niveau par niveau (sans IA dans l'app) ----------
-const pl = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
-const etatPuce = (st) => st.publie ? '<span class="puce ok">Rempli</span>' : st.chap > 0 ? '<span class="puce warn">À compléter</span>' : '<span class="puce off">Vide</span>';
+// États écrits en mots, avec une petite jauge : Prêt · En préparation · À démarrer
+const etatNiv = (n) => { const st = D.etatNiveau(n); const src = D.sourceCycle(cycleDe(n).id);
+  if (st.publie) return { k: 'pret', l: 'Prêt', p: 100 };
+  if (src || (imp && imp.niveau === n)) return { k: 'prep', l: 'En préparation', p: 50 };
+  return { k: 'demarrer', l: 'À démarrer', p: st.chap ? 12 : 4 }; };
+const etatPuce = (st, n) => { const e = n ? etatNiv(n) : st.publie ? { k: 'pret', l: 'Prêt', p: 100 } : { k: 'demarrer', l: 'À démarrer', p: 8 }; return `<span class="etat-j ${e.k}"><i><i style="width:${e.p}%"></i></i>${e.l}</span>`; };
 function pageProgrammes() {
-  return `<header class="entre" style="flex-wrap:wrap;gap:10px"><h1>Programme</h1><a class="btn jaune" href="#/programme/tuto">${ic('aide', 18, 2)} Comment ça marche ?</a></header>
-    <p class="muted" style="max-width:760px">Le programme que reçoivent les familles par défaut, classe par classe. Elles peuvent toujours le modifier, le compléter ou partir de zéro. Ouvrez un cycle, choisissez une classe, puis suivez les 3 étapes.</p>
-    <div class="pile" style="gap:10px;max-width:980px">${CYCLES.map((c) => { const sts = c.niveaux.map(([n]) => D.etatNiveau(n)); const remplis = sts.filter((x) => x.publie).length;
-      return `<details class="cycle" data-cycle="${c.id}" ${cyclesOuverts.has(c.id) ? 'open' : ''}><summary><span class="fleche" aria-hidden="true">${ic('suivant', 18, 2.4)}</span><span style="flex:1"><strong>${esc(c.nom)}</strong> <span class="muted">· ${esc(c.groupe)} (${c.niveaux.map((x) => x[0]).join(', ')})</span></span>
-        <span class="small muted">${remplis} rempli${remplis > 1 ? 's' : ''} sur ${c.niveaux.length}</span></summary>
-        <div class="grille-niveaux" style="padding:4px 0 6px">${c.niveaux.map(([n, nom], k) => { const st = sts[k];
-          return `<a class="carte-pile" href="#/programme/${n}"><span class="entre"><strong class="t">${esc(nom)}</strong>${etatPuce(st)}</span>
-            <span class="s">${pl(st.mats.length, 'matière')} · ${pl(st.chap, 'chapitre')} · ${pl(st.ex, 'exercice')}</span>
-            <span class="s">${st.publie ? `Publié le ${D.dateCourte(st.publie.le)} · ${st.publie.par === 'import' ? 'importé' : 'livré avec l\'app'}` : 'Programme de démarrage'}</span></a>`; }).join('')}</div></details>`; }).join('')}</div>`;
+  return `<header class="entre tete" style="flex-wrap:wrap;gap:12px"><div><span class="muted">Le programme reçu par les familles, classe par classe</span><h1>Programme</h1></div><a class="btn blanc" href="#/programme/tuto">${ti('doc', 18)} Comment ça marche</a></header>
+    <div class="pile" style="gap:12px;max-width:920px">${CYCLES.map((c) => { const prets = c.niveaux.filter(([n]) => D.etatNiveau(n).publie).length;
+      return `<details class="cycle" data-cycle="${c.id}" ${cyclesOuverts.has(c.id) ? 'open' : ''}><summary><span class="fleche" aria-hidden="true">${ti('chev', 16)}</span><span style="flex:1"><strong>${esc(c.nom)}</strong> <span class="muted">· ${esc(c.groupe)} (${c.niveaux.map((x) => x[0]).join(', ')})</span></span>
+        <span class="small muted">${prets} prêt${prets > 1 ? 's' : ''} sur ${c.niveaux.length}</span></summary>
+        <div class="classes">${c.niveaux.map(([n, nom]) => { const st = D.etatNiveau(n);
+          return `<a class="classe" href="#/programme/${n}"><b>${esc(nom)}</b><span class="small muted">${pl(st.mats.length, 'matière')} · ${pl(st.chap, 'chapitre')}${st.ex ? ' · ' + pl(st.ex, 'exercice') : ''}</span>${etatPuce(st, n)}${ti('chev', 16)}</a>`; }).join('')}</div></details>`; }).join('')}</div>`;
 }
 
 // ---------- Tuto illustré : charger un programme de A à Z ----------
@@ -226,8 +262,8 @@ function pageNiveau(n, q) {
   const M = (m) => D.matiere(m);
   const etapes = [[1, 'Le programme officiel'], [2, 'Préparer pour l\'IA'], [3, 'Importer le résultat']];
   const tete = `<a class="retour" href="#/programme">${ic('retour', 18)} Programme</a>
-    <header class="entre"><div><span class="muted">${esc(c.groupe)} · ${esc(c.nom)}</span><h1>${esc(nomNiveau(n))}</h1></div><span class="ligne" style="gap:10px">${etatPuce(st)}<a class="lien" href="#/programme/tuto">Le tuto</a></span></header>
-    <nav class="etapes-prog" aria-label="Étapes">${etapes.map(([k, l]) => `<a href="#/programme/${n}?e=${k}" ${k === e ? 'aria-current="step"' : ''}><b>${k}</b>${l}</a>`).join('')}</nav>`;
+    <header class="entre tete"><div><span class="muted">${esc(c.groupe)} · ${esc(c.nom)}</span><h1>${esc(nomNiveau(n))}</h1></div><span class="ligne" style="gap:12px">${etatPuce(st, n)}<a class="lien" href="#/programme/tuto">Le tuto</a></span></header>
+    <nav class="etapes-prog" aria-label="Étapes">${etapes.map(([k, l]) => { const fait = (k === 1 && !!src) || (k === 2 && !!src && e === 3) || (k === 3 && !!st.publie && !imp); return `<a href="#/programme/${n}?e=${k}" ${k === e ? 'aria-current="step"' : ''} class="${fait ? 'fait' : ''}"><b>${fait ? ti('coche', 15) : k}</b>${l}</a>`; }).join('')}</nav>`;
   if (e === 1) return tete + `<div class="g2">
     <section class="carte"><h2>Ce que l'app contient pour ${esc(nomNiveau(n))}</h2>
       <div class="pile" style="gap:6px">${st.mats.map((x) => `<div class="entre small"><span class="ligne" style="gap:8px"><i class="point" style="background:${M(x.m).couleur}"></i>${esc(M(x.m).nom)}</span><span class="muted">${pl(x.chap, 'chapitre')} · ${pl(x.ex, 'exercice')}</span></div>`).join('')}</div>
@@ -253,7 +289,7 @@ function pageNiveau(n, q) {
   if (e === 2) return tete + `<section class="carte" style="max-width:820px"><h2>Le dossier à donner à une IA</h2>
       <p class="muted">Une consigne par matière : le programme officiel${src ? ' (votre document)' : ''}, les règles pour écrire des chapitres et des exercices adaptés à l'app, le format exact et un exemple. Donnez une consigne à l'IA de votre choix, gardez sa réponse dans un fichier, puis importez-la à l'étape 3.</p>
       <p class="small muted">${matieresSource(c.id).length ? `Matières trouvées dans le programme officiel (étape 1) : chaque fichier contient la partie du programme de sa matière.` : `Pas de document officiel chargé : les matières sont celles de l'app pour ${esc(nomNiveau(n))}. Chargez le programme Éducol à l'étape 1 pour prendre ses matières.`}</p>
-      <button class="btn gros" type="button" data-act="dossier" data-n="${n}">${ic('partager', 20, 2)} Télécharger le dossier (${matieresEtape2(n).length} matières, .zip)</button>
+      <button class="btn gros" type="button" data-act="dossier" data-n="${n}">${ti('dl', 20)} Télécharger le dossier (${matieresEtape2(n).length} matières, .zip)</button>
       <div class="pile" style="gap:8px">${matieresEtape2(n).map((x) => `<div class="entre" style="border-top:1px solid #EEF1F8;padding-top:8px"><span class="ligne" style="gap:8px"><i class="point" style="background:${x.couleur}"></i><strong>${esc(x.nom)}</strong></span>
         <span class="ligne" style="gap:6px"><button class="btn blanc petit" type="button" data-act="consigne-copier" data-n="${n}" data-m="${x.id}">Copier la consigne</button><button class="btn blanc petit" type="button" data-act="consigne-dl" data-n="${n}" data-m="${x.id}">Télécharger</button></span></div>`).join('')}</div></section>
     <a class="btn gros" href="#/programme/${n}?e=3" style="align-self:flex-start">Étape suivante : importer le résultat</a>`;
@@ -339,7 +375,7 @@ const ACT = {
   reset() { if (confirm('Remettre toute la démo à zéro ?')) { D.toutEffacer(); D.ouvrirTour('demo'); derniersCodes = []; aller('#/'); } },
   'voir-mdp'(el) { const s = el.parentElement.querySelector('[data-mdp]'); const vis = el.textContent === 'Masquer'; s.textContent = vis ? '••••••••' : el.dataset.m; s.style.letterSpacing = vis ? '.15em' : '0'; el.textContent = vis ? 'Afficher' : 'Masquer'; },
   drive(el) { const f = D.famille(el.dataset.id); D.majFamille(f.id, { drive: !f.drive }); toast(f.drive ? 'Drive connecté (simulé)' : 'Drive déconnecté'); rendre(); },
-  duree(el) { const { q } = route(); q.set('d', el.dataset.d); const form = el.closest('form'); if (form) { const fam = form.querySelector('[name=famille]').value; if (fam) q.set('famille', fam); } aller('#/cles?' + q.toString()); },
+  duree(el) { const { q } = route(); q.set('d', el.dataset.d); const form = el.closest('form'); if (form) { const fam = form.querySelector('[name=famille]').value; if (fam) q.set('famille', fam); } aller('#/ventes?' + q.toString()); },
   copier(el) { copier(el.dataset.t); },
   revoquer(el) { if (confirm('Annuler cette clé ? Elle ne pourra plus être utilisée.')) { D.revoquer(el.dataset.c); rendre(); } },
   accorder(el) { D.accorder(el.dataset.id); toast('Récompense accordée : la clé est ajoutée à son compte'); rendre(); },
@@ -415,6 +451,7 @@ const FORMS = {
     const cat = D.matieresCatalogue(); const id = Object.keys(cat).find((k) => cat[k].nom.toLowerCase() === nom.toLowerCase() || (cat[k].long || '').toLowerCase() === nom.toLowerCase()) || slug(nom);
     const src = D.sourceCycle(form.dataset.c); D.majMatieresSource(form.dataset.c, (src.matieres || []).concat({ id, nom, connue: !!cat[id], texte: '' })); rendre();
   },
+  chercher(fd) { aller('#/familles?q=' + encodeURIComponent(String(fd.get('q') || '').trim())); },
   parrain(fd, form) { D.majFamille(form.dataset.id, { parrain: fd.get('parrain') }); toast('Parrain enregistré'); rendre(); }
 };
 document.addEventListener('click', (ev) => { const el = ev.target.closest('[data-act]'); if (el && ACT[el.dataset.act]) ACT[el.dataset.act](el, ev); });
@@ -430,6 +467,6 @@ document.addEventListener('change', (ev) => {
   if (ev.target.dataset.change === 'nom-fichier') { const fs = [...ev.target.files].map((f) => f.name); const sp = ev.target.parentNode.querySelector('[data-nom]'); if (sp && fs.length) sp.textContent = fs.join(', '); }
 });
 document.addEventListener('toggle', (ev) => { const d = ev.target; if (d.matches && d.matches('details[data-cycle]')) { if (d.open) cyclesOuverts.add(d.dataset.cycle); else cyclesOuverts.delete(d.dataset.cycle); } }, true);
-window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/cles')) derniersCodes = []; rendre(); });
+window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/ventes') && !location.hash.startsWith('#/cles')) derniersCodes = []; rendre(); });
 window.addEventListener('storage', () => { D.recharger(); rendre(); });
 rendre();

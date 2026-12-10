@@ -1,8 +1,8 @@
 // App de la famille : landing, inscription, clé, connexion, choix Parent / Enfant,
 // espace enfant, espace parent et vue spectateur. Routage par « # ».
-import * as D from './store.js?v=16';
-import { CYCLES, nomNiveau, cycleDe } from './programme.js?v=16';
-import { esc, logo, ic, etoile, toast, copier, lireAVoixHaute, avatar, lignesDuPdf, nettoyer } from './ui.js?v=16';
+import * as D from './store.js?v=17';
+import { CYCLES, nomNiveau, cycleDe } from './programme.js?v=17';
+import { esc, logo, ic, etoile, toast, copier, lireAVoixHaute, avatar, lignesDuPdf, nettoyer } from './ui.js?v=17';
 
 const M = (id) => D.matiere(id, D.session() ? D.famille(D.session().fid) : null);
 
@@ -61,7 +61,7 @@ function rendre() {
 }
 
 function barreDemo() {
-  return `<div class="demo-bar"><span>Démo (version 16) : les données restent sur cet appareil.</span><a href="tour/">Ouvrir la tour</a><button type="button" data-act="exporter">Sauvegarder</button><button type="button" data-act="reset">Tout remettre à zéro</button></div>`;
+  return `<div class="demo-bar"><span>Démo (version 17) : les données restent sur cet appareil.</span><a href="tour/">Ouvrir la tour</a><button type="button" data-act="exporter">Sauvegarder</button><button type="button" data-act="reset">Tout remettre à zéro</button></div>`;
 }
 
 // ---------- public ----------
@@ -92,7 +92,7 @@ function landing() {
       <strong>Pour tester la démo</strong>
       <span>Parent déjà inscrit : identifiant <b>karim</b>, mot de passe <b>demo</b>, code parent <b>1234</b>.</span>
       <span>Nouvelle inscription parrainée par Karim : <a href="#/inscription?parrain=karim">lien d'invitation de Karim</a>.</span>
-      <span>La tour : <a href="tour/">tour/</a>, clé du créateur <b>demo</b>. C'est là qu'on génère les clés.</span>
+      <span>La tour : <a href="tour/">tour/</a>, clé d'administration <b>demo</b>. C'est là qu'on génère les clés.</span>
       <span>Vue spectateur (lecture seule) : <a href="#/s/mamie-k7p2">lien de Mamie</a>.</span>
     </div>
   </div>`;
@@ -324,7 +324,7 @@ function lundi() { const d = new Date(); const j = (d.getDay() + 6) % 7; d.setDa
 function matiereEnfant(e, m) {
   const liste = D.objectifsDe(e).filter((o) => o.matiere === m && !['valide', 'masque'].includes(D.statut(e, o)));
   return `<main class="page"><div class="col large"><a class="retour" href="#/e">${ic('retour', 18)} Retour</a><h1>${esc(M(m).nom)}</h1>
-    ${liste.length ? liste.map((o) => `<button class="btn blanc gros plein" style="justify-content:flex-start;text-align:left" type="button" data-act="aller" data-h="#/e/mission/${o.id}">${etoile(24)} ${esc(o.titre)}</button>`).join('') : '<p class="muted">Tout est fait ici, bravo !</p>'}
+    ${liste.length ? liste.map((o) => `<button class="btn blanc gros plein" style="justify-content:flex-start;text-align:left;white-space:normal;line-height:1.3;height:auto;min-height:56px;padding-top:12px;padding-bottom:12px" type="button" data-act="aller" data-h="#/e/mission/${o.id}">${etoile(24)} ${esc(o.titre)}</button>`).join('') : '<p class="muted">Tout est fait ici, bravo !</p>'}
   </div></main>`;
 }
 

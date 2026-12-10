@@ -15,7 +15,7 @@ Application de suivi pédagogique pour les familles, calée sur les programmes o
 | Espace enfant | `…/#/e` |
 | Espace parent | `…/#/p` |
 | Vue spectateur (lecture seule) | `…/#/s/mamie-k7p2` |
-| Tour de contrôle | `…/tour/` (clé du créateur : `demo`) |
+| Tour de contrôle | `…/tour/` (clé d'administration : `demo`) |
 
 ## Comptes de démo
 
@@ -39,7 +39,7 @@ Application de suivi pédagogique pour les familles, calée sur les programmes o
 
 ## Règles
 
-- **Pas de paiement dans l'app** : la famille paie sur WhatsApp, le créateur génère une clé dans la tour.
+- **Pas de paiement dans l'app** : la famille paie sur WhatsApp, l'administration génère une clé dans la tour.
 - **Clés** : dates libres, année scolaire ou durée (1, 2, 3, 6 mois, 1 an), prix libre, réservable à une famille, à usage unique.
 - **Parrainage** : le filleul est rattaché à l'inscription (code ou lien) et compte quand il active sa **première clé achetée**, une seule fois. Seuil, récompense, maximum par période, découpage de l'année et validation manuelle ou automatique se règlent dans la tour. Le parrain se corrige dans la tour tant que la première clé n'est pas activée.
 - **Deux espaces** : après la connexion, Parent ou Enfant. L'enfant fait ses défis (« J'ai fini ! ») ; le parent vérifie. Revenir de l'espace enfant à l'espace parent demande le code parent à 4 chiffres.
@@ -72,11 +72,19 @@ Application de suivi pédagogique pour les familles, calée sur les programmes o
 - **Matières des familles** : une matière créée (Coran, Arabe, Anglais, Piano…) est valable pour toute la famille ; à la création, on coche les enfants concernés. Une matière officielle retirée se remet avec « + Matière ». Réglages renvoie vers l'onglet Programme et garde la consultation du programme officiel par niveau.
 - **Import d'un document** : un PDF avec du texte (lu dans le navigateur avec pdf.js, `vendor/pdfjs`) ou une liste collée. L'app propose une ligne par objectif ; le parent relit, corrige, coche, choisit la matière. Les PDF scannés (photos) ne sont pas lus.
 
+## Tour de contrôle : charte et organisation
+
+- **Charte « Cahier Pro »** (direction B, avec l'air de la A) : fond gris très doux `#F4F6FB`, cartes blanches arrondies (20 px), menu couleur encre, rubrique active en jaune, police Lexend, grands titres, une seule couleur d'action (le bleu de l'app). Styles sous `body.tour` dans `css/app.css`.
+- **Icônes dessinées pour la tour** (`TI` dans `js/tour.js`) : trait arrondi, et une petite pastille bleue sur l'icône de la rubrique active.
+- **5 rubriques** : **Aujourd'hui** (4 chiffres clés : familles actives, ventes du mois, accès qui finissent, programmes prêts ; « À traiter » avec le bouton qui fait l'action : accorder une récompense, créer la clé d'une famille qui a payé, Drive déconnecté, accès qui finit ; familles inscrites sur 6 mois ; recherche d'une famille) · **Familles** (recherche par nom, identifiant ou prénom d'enfant) · **Ventes** (onglets Clés et Parrainage) · **Programme** (cycles repliables, une ligne par classe avec son état) · **Réglages**.
+- **États en mots** avec une petite jauge : Prêt (programme publié), En préparation (document officiel chargé ou import en cours), À démarrer.
+- Vocabulaire : on parle d'« administration » (clé d'administration, accès réservé à l'administration), jamais de « créateur ».
+
 ## Ce qui change à la mise en service
 
-- La démo garde tout dans le navigateur (`js/store.js`). En vrai : la tour sur le Cloudflare du créateur (comptes, clés, parrainage, réglages) et le suivi de chaque enfant sur le **Google Drive de la famille**. Les données de la démo survivent aux mises à jour (la clé `eam-demo-v6` ne change que si la forme des données change). **Compte → Réglages → Sauvegarde** (ou « Sauvegarder » dans le bandeau de démo) télécharge tout dans un fichier `.json` ; « Restaurer » le remet sur n'importe quel appareil.
+- La démo garde tout dans le navigateur (`js/store.js`). En vrai : la tour sur le Cloudflare de l'administration (comptes, clés, parrainage, réglages) et le suivi de chaque enfant sur le **Google Drive de la famille**. Les données de la démo survivent aux mises à jour (la clé `eam-demo-v6` ne change que si la forme des données change). **Compte → Réglages → Sauvegarde** (ou « Sauvegarder » dans le bandeau de démo) télécharge tout dans un fichier `.json` ; « Restaurer » le remet sur n'importe quel appareil.
 - Le contenu de `js/programme.js` est un contenu de démonstration (reformulé) : il sera remplacé par l'extraction relue des PDF officiels Eduscol.
-- La clé du créateur `demo` et le bandeau de démo disparaissent.
+- La clé d'administration `demo` et le bandeau de démo disparaissent.
 
 ## Arborescence
 
