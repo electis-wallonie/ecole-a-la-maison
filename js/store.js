@@ -1,7 +1,9 @@
 // Couche de données de la DÉMO : tout est gardé dans le navigateur (localStorage).
 // En production, ces mêmes fonctions parleront au serveur (tour) et au Google Drive de chaque famille.
 // Seul ce fichier lit et écrit les données.
-import { OBJECTIFS, MATIERES, cycleDe } from './programme.js?v=13';
+import { OBJECTIFS, MATIERES, CYCLES, cycleDe } from './programme.js?v=14';
+import { PROGRAMMES } from './programmes-defaut.js?v=14';
+import { objectifsDepuis } from './echange.js?v=14';
 
 const CLE = 'eam-demo-v6';
 const CLE_SESSION = 'eam-session-v1';
@@ -36,6 +38,9 @@ function lire() {
   if (etat) return etat;
   try { etat = JSON.parse(localStorage.getItem(CLE) || 'null'); } catch { etat = null; }
   if (!etat || etat.v !== 6) { etat = graine(); ecrire(); }
+  if (!etat.catalogue.programmes) { installerDefauts(etat.catalogue); ecrire(); } // programmes livrés par défaut
+  if (!etat.reglages.annee) { etat.reglages.annee = anneeScolaire().nom; ecrire(); }
+  for (const f of etat.familles) for (const e of f.enfants) if (!e.annee) { e.annee = etat.reglages.annee; e.archives = e.archives || []; ecrire(); }
   return etat;
 }
 function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch {} }
@@ -63,16 +68,17 @@ function graine() {
     matieres: Object.fromEntries(Object.entries(MATIERES).map(([id, m]) => [id, { ...m, cycles: [...m.cycles], officiel: true }])),
     objectifs: OBJECTIFS.map((o) => ({ ...o, exos: o.exos.map((x) => ({ ...x })) }))
   };
+  installerDefauts(catalogue);
   const a = anneeScolaire();
   const t = jour();
   const r = { nomApp: 'École à la maison', prix: '29 €', prixDetail: 'par an, pour toute la famille', whatsapp: '33600000000',
     seuil: 2, recompenseMois: 12, maxParPeriode: 1, decoupage: 'scolaire', validationManuelle: true, affiliationActive: true,
-    prefixe: 'EAM', dureeDefaut: 'scolaire', grace: 0, enfantsMax: 0 };
+    prefixe: 'EAM', dureeDefaut: 'scolaire', grace: 0, enfantsMax: 0, annee: a.nom };
   const fam = (id, prenom, nom, parrain, enfants, cree) => ({ id, prenom, nom, tel: '06 12 34 56 7' + id.length, gmail: 'famille.' + nom.toLowerCase() + '.ecole@gmail.com',
     mdp: 'demo', pin: '1234', parrain, creeLe: cree, premiereActivation: null, drive: true, installe: true, enfants, spectateurs: [], matieresPerso: [],
     preferences: { epreuve: 'hasard', heure: '18:00', jours: [1, 2, 3, 4, 5], epreuveMatieres: [], enfantEtoiles: true, enfantLecture: true, enfantChoixLibre: true } });
   const parNiveau = (n) => Object.keys(catalogue.matieres).filter((id) => catalogue.matieres[id].cycles.includes(cycleDe(n).id));
-  const enf = (id, prenom, niveau) => ({ id, prenom, niveau, programme: 'officiel', matieres: parNiveau(niveau) });
+  const enf = (id, prenom, niveau) => ({ id, prenom, niveau, programme: 'officiel', matieres: parNiveau(niveau), annee: a.nom, archives: [] });
   const familles = [
     fam('karim', 'Karim', 'Benali', '', [enf('adam', 'Adam', 'PS'), enf('lina', 'Lina', 'CP')], ajouterJours(t, -120)),
     fam('sarah', 'Sarah', 'Haddad', 'karim', [enf('yanis', 'Yanis', 'GS')], ajouterJours(t, -90)),
@@ -106,7 +112,7 @@ function graine() {
   adam.exos['l-ps-4-e1'] = { etat: 'non', le: ajouterJours(t, -2) };
   adam.etoiles = 9;
   // Lina (CP) : compléments à 10 commencés, comme des sourates en cours
-  const lina = suivis.lina; const c10 = OBJECTIFS.find((o) => o.id === 'm-cp-3').exos;
+  const lina = suivis.lina; const c10 = catalogue.objectifs.find((o) => o.niveau === 'CP' && o.titre === 'Compléments à 10').exos;
   c10.slice(0, 4).forEach((x) => { lina.exos[x.id] = { etat: 'ok', debut: ajouterJours(t, -12), le: ajouterJours(t, -6), fin: ajouterJours(t, -6) }; });
   lina.exos[c10[4].id] = { etat: 'c', debut: ajouterJours(t, -3), le: ajouterJours(t, -3) };
   adam.seances = [
@@ -147,6 +153,61 @@ export function supprimerMatiere(id) {
   ecrire();
 }
 export const objectifsCatalogue = () => cat().objectifs;
+
+// ---------- Programmes par niveau (tour → Programme) ----------
+// Un programme publié remplace, pour son niveau et ses matières, les chapitres officiels du catalogue.
+// Les identifiants sont stables : republier garde la progression des familles ; leurs copies perso ne sont jamais touchées.
+function remplacer(catalogue, niveau, bloc) {
+  const c = cycleDe(niveau).id;
+  if (!catalogue.matieres[bloc.matiere]) catalogue.matieres[bloc.matiere] = { nom: bloc.nom, long: bloc.nom, couleur: '#2F5BEA', cycles: [c], officiel: false };
+  else if (!catalogue.matieres[bloc.matiere].cycles.includes(c)) catalogue.matieres[bloc.matiere].cycles.push(c);
+  catalogue.objectifs = catalogue.objectifs.filter((o) => !(o.niveau === niveau && o.matiere === bloc.matiere)).concat(objectifsDepuis(niveau, bloc.matiere, bloc.chapitres));
+}
+function installerDefauts(catalogue) {
+  catalogue.programmes = catalogue.programmes || {}; catalogue.sources = catalogue.sources || {};
+  for (const [niveau, p] of Object.entries(PROGRAMMES)) {
+    for (const m of p.matieres) remplacer(catalogue, niveau, { matiere: m.matiere, nom: m.matiere, chapitres: m.chapitres });
+    catalogue.programmes[niveau] = { publie: { le: jour(), par: 'livré avec l\'app', matieres: Object.fromEntries(p.matieres.map((m) => [m.matiere, { chap: m.chapitres.length, ex: m.chapitres.reduce((s, c) => s + c.exercices.length, 0) }])) } };
+  }
+}
+export const programmeNiveau = (niveau) => cat().programmes[niveau] || {};
+export function etatNiveau(niveau) {
+  const os = cat().objectifs.filter((o) => o.niveau === niveau);
+  const mats = matieresDuNiveau(niveau).map((m) => { const ch = os.filter((o) => o.matiere === m); return { m, chap: ch.length, ex: ch.reduce((s, o) => s + o.exos.length, 0) }; });
+  return { mats, chap: os.length, ex: os.reduce((s, o) => s + o.exos.length, 0), publie: programmeNiveau(niveau).publie || null };
+}
+export function publierProgramme(niveau, blocs) {
+  const s = lire(); const c = cat();
+  for (const b of blocs) {
+    const avant = matieresDuNiveau(niveau).includes(b.matiere);
+    remplacer(c, niveau, b);
+    if (!avant) for (const f of s.familles) for (const e of f.enfants) if (e.niveau === niveau && e.programme !== 'perso' && !e.matieres.includes(b.matiere)) e.matieres.push(b.matiere);
+  }
+  const p = c.programmes[niveau] = c.programmes[niveau] || {};
+  p.publie = { le: jour(), par: 'import', matieres: { ...(p.publie && p.publie.matieres), ...Object.fromEntries(blocs.map((b) => [b.matiere, { chap: b.chapitres.length, ex: b.chapitres.reduce((t, x) => t + x.exercices.length, 0) }])) } };
+  ecrire();
+}
+// Étape 1 : le programme officiel chargé (un document par cycle, partagé par ses niveaux)
+export const sourceCycle = (cid) => cat().sources[cid] || null;
+export function majSourceCycle(cid, src) { if (src) cat().sources[cid] = { ...src, le: jour() }; else delete cat().sources[cid]; ecrire(); }
+
+// ---------- Année scolaire : pas de remise à zéro, chaque enfant passe à l'année suivante ----------
+export const anneeEnCours = () => lire().reglages.annee || anneeScolaire().nom;
+export const anneeSuivante = (a) => { const d = Number(String(a).slice(0, 4)) + 1; return d + '-' + (d + 1); };
+const ORDRE = CYCLES.flatMap((c) => c.niveaux.map((n) => n[0]));
+export const niveauSuivant = (n) => ORDRE[ORDRE.indexOf(n) + 1] || null;
+export function passerAnnee(fid, eid, monter) {
+  const f = famille(fid); const e = f.enfants.find((x) => x.id === eid); const sv = suivi(eid);
+  const os = objectifsDe(e); const valides = os.filter((o) => statut(e, o) === 'valide').length;
+  e.archives = (e.archives || []).concat({ annee: e.annee || anneeEnCours(), niveau: e.niveau, chapitres: os.length, valides,
+    exos: Object.values(sv.exos).filter((x) => x.etat === 'ok').length, seances: (sv.seances || []).length });
+  const suivant = monter && niveauSuivant(e.niveau);
+  if (suivant) {
+    const perso = e.matieres.filter((m) => (f.matieresPerso || []).some((p) => p.id === m));
+    e.niveau = suivant; e.matieres = matieresDuNiveau(suivant).concat(perso.filter((m) => !matieresDuNiveau(suivant).includes(m)));
+  }
+  e.annee = anneeEnCours(); ecrire(); return e;
+}
 const exosDe = (id, lignes, anciens = []) => lignes.map((t, i) => (anciens[i] && anciens[i].t === t ? anciens[i] : { id: id + '-e' + (i + 1) + '-' + Math.random().toString(36).slice(2, 5), t }));
 export function ajouterObjectifCatalogue({ matiere: m, niveau, theme, titre, exos }) {
   const id = 'c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -194,7 +255,7 @@ export function supprimerMatierePerso(fid, id) {
   ecrire();
 }
 export function ajouterEnfant(fid, prenom, niveau, programme = 'officiel') {
-  const f = famille(fid); const e = { id: 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), prenom, niveau, programme, matieres: matieresDuNiveau(niveau) };
+  const f = famille(fid); const e = { id: 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), prenom, niveau, programme, matieres: programme === 'perso' ? [] : matieresDuNiveau(niveau), annee: anneeEnCours(), archives: [] };
   f.enfants.push(e); lire().suivis[e.id] = suiviVide(); ecrire(); return e;
 }
 export function retirerEnfant(fid, eid) { const f = famille(fid); f.enfants = f.enfants.filter((e) => e.id !== eid); delete lire().suivis[eid]; ecrire(); }

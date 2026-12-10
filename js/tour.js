@@ -1,11 +1,13 @@
 // Tour de contrôle (Ultra-Admin) : familles, clés, parrainage, réglages. Pour le créateur seul.
 // Démo : même navigateur que l'app famille, donc mêmes données (localStorage).
-import * as D from './store.js?v=13';
-import { nomNiveau } from './programme.js?v=13';
-import { esc, logo, ic, toast, copier } from './ui.js?v=13';
+import * as D from './store.js?v=14';
+import { nomNiveau, CYCLES, cycleDe } from './programme.js?v=14';
+import { esc, logo, ic, toast, copier, lignesDuPdf } from './ui.js?v=14';
+import { lireProgramme, consigne, lisezMoi, zip } from './echange.js?v=14';
 
 const $app = document.getElementById('app');
 let derniersCodes = [];
+let imp = null; // import en cours de vérification (étape 3)
 
 function route() { const [c, qs] = location.hash.replace(/^#\/?/, '').split('?'); return { p: c.split('/').filter(Boolean), q: new URLSearchParams(qs || '') }; }
 const aller = (h) => { if (location.hash === h) rendre(); else location.hash = h; };
@@ -20,6 +22,7 @@ function rendre() {
     case 'cles': html = pageCles(q); break;
     case 'parrainage': html = pageParrainage(); break;
     case 'reglages': html = pageReglages(); break;
+    case 'programme': html = p[1] ? pageNiveau(p[1], q) : pageProgrammes(); break;
     default: html = tableau(); actif = 'tableau';
   }
   $app.innerHTML = barre() + coque(actif, html);
@@ -34,7 +37,7 @@ function connexion() {
 
 function coque(actif, contenu) {
   const nb = D.reclamations().filter((x) => x.etat === 'demandee').length;
-  const items = [['tableau', 'Tableau de bord', 'Accueil', '#/', 'tableau'], ['familles', 'Familles', 'Familles', '#/familles', 'familles'], ['cles', 'Clés', 'Clés', '#/cles', 'cle'], ['parrainage', 'Parrainage', 'Parrains', '#/parrainage', 'coeur', nb], ['reglages', 'Réglages', 'Réglages', '#/reglages', 'reglages']];
+  const items = [['tableau', 'Tableau de bord', 'Accueil', '#/', 'tableau'], ['familles', 'Familles', 'Familles', '#/familles', 'familles'], ['cles', 'Clés', 'Clés', '#/cles', 'cle'], ['parrainage', 'Parrainage', 'Parrains', '#/parrainage', 'coeur', nb], ['programme', 'Programme', 'Programme', '#/programme', 'progres'], ['reglages', 'Réglages', 'Réglages', '#/reglages', 'reglages']];
   return `<div class="shell"><nav class="side sombre" aria-label="Navigation"><div class="marque">${logo(34)}<span>Tour de contrôle<small>${esc(D.reglages().nomApp)}</small></span></div>
     ${items.map(([id, l, , h, i, n]) => `<a class="nav" href="${h}" ${id === actif ? 'aria-current="page"' : ''}>${ic(i)}<span>${l}</span>${n ? `<span class="pastille">${n}</span>` : ''}</a>`).join('')}
     <div class="side-bas"><button class="nav" type="button" data-act="fermer">${ic('sortir')} Fermer la tour</button><div class="small" style="padding:12px;border-radius:10px;background:rgba(255,255,255,.06);color:#C8D1E5">Vous seul avez accès à cet espace.</div></div></nav>
@@ -166,6 +169,68 @@ function pageParrainage() {
     </tbody></table></div>`;
 }
 
+// ---------- Programme : les programmes par défaut, niveau par niveau (sans IA dans l'app) ----------
+const pl = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
+const etatPuce = (st) => st.publie ? '<span class="puce ok">Rempli</span>' : st.chap > 0 ? '<span class="puce warn">À compléter</span>' : '<span class="puce off">Vide</span>';
+function pageProgrammes() {
+  return `<h1>Programme</h1>
+    <p class="muted" style="max-width:760px">Le programme que reçoivent les familles par défaut, niveau par niveau. Elles peuvent toujours le modifier, le compléter ou partir de zéro. Pour remplir un niveau : 1. le programme officiel, 2. le dossier à donner à une IA (ChatGPT, Claude…), 3. son fichier à importer ici.</p>
+    ${CYCLES.map((c) => `<section class="pile" style="gap:10px"><h2>${esc(c.groupe)} · ${esc(c.nom)}</h2>
+      <div class="grille-niveaux">${c.niveaux.map(([n, nom]) => { const st = D.etatNiveau(n);
+        return `<a class="carte-pile" href="#/programme/${n}"><span class="entre"><strong class="t">${esc(nom)}</strong>${etatPuce(st)}</span>
+          <span class="s">${pl(st.mats.length, 'matière')} · ${pl(st.chap, 'chapitre')} · ${pl(st.ex, 'exercice')}</span>
+          <span class="s">${st.publie ? `Publié le ${D.dateCourte(st.publie.le)} · ${st.publie.par === 'import' ? 'importé' : 'livré avec l\'app'}` : 'Programme de démarrage'}</span></a>`; }).join('')}</div></section>`).join('')}`;
+}
+function pageNiveau(n, q) {
+  if (!cycleDe(n)) return '<p>Niveau inconnu.</p>';
+  const e = Number(q.get('e')) || 1; const st = D.etatNiveau(n); const c = cycleDe(n); const src = D.sourceCycle(c.id);
+  const M = (m) => D.matiere(m);
+  const etapes = [[1, 'Le programme officiel'], [2, 'Préparer pour l\'IA'], [3, 'Importer le résultat']];
+  const tete = `<a class="retour" href="#/programme">${ic('retour', 18)} Programme</a>
+    <header class="entre"><div><span class="muted">${esc(c.groupe)} · ${esc(c.nom)}</span><h1>${esc(nomNiveau(n))}</h1></div>${etatPuce(st)}</header>
+    <nav class="etapes-prog" aria-label="Étapes">${etapes.map(([k, l]) => `<a href="#/programme/${n}?e=${k}" ${k === e ? 'aria-current="step"' : ''}><b>${k}</b>${l}</a>`).join('')}</nav>`;
+  if (e === 1) return tete + `<div class="g2">
+    <section class="carte"><h2>Ce que l'app contient pour ${esc(nomNiveau(n))}</h2>
+      <div class="pile" style="gap:6px">${st.mats.map((x) => `<div class="entre small"><span class="ligne" style="gap:8px"><i class="point" style="background:${M(x.m).couleur}"></i>${esc(M(x.m).nom)}</span><span class="muted">${pl(x.chap, 'chapitre')} · ${pl(x.ex, 'exercice')}</span></div>`).join('')}</div>
+      <p class="small muted">${st.publie ? `Publié le ${D.dateCourte(st.publie.le)} (${st.publie.par === 'import' ? 'importé' : 'livré avec l\'app'}).` : 'Programme de démarrage (objectifs Éducation nationale, peu d\'exercices).'}</p></section>
+    <section class="carte"><h2>Document officiel (facultatif)</h2>
+      <p class="small muted">Le programme Éducol du ${esc(c.nom)} (${c.niveaux.map((x) => x[1]).join(', ')}), en PDF ou en texte. Il est mis dans le dossier de l'étape 2 pour que l'IA s'appuie dessus. Sans document, la consigne renvoie l'IA vers le programme officiel publié sur eduscol.education.fr.</p>
+      ${src ? `<div class="bandeau vert"><span><strong>${esc(src.nom)}</strong><br><span class="small">${Math.round(src.texte.length / 1000)} 000 caractères · chargé le ${D.dateCourte(src.le)} · sert à ${c.niveaux.map((x) => x[1]).join(', ')}</span></span><button class="lien" type="button" data-act="source-retirer" data-c="${c.id}">Retirer</button></div>
+        <details><summary class="small" style="cursor:pointer;font-weight:600">Voir le début du texte</summary><pre class="extrait">${esc(src.texte.slice(0, 1500))}…</pre></details>` : ''}
+      <form class="pile" data-form="source-pdf" data-c="${c.id}" style="gap:8px"><label class="depot"><input type="file" name="pdf" accept="application/pdf" required data-change="nom-fichier"><span data-nom>${src ? 'Remplacer par un autre PDF' : 'Toucher ici pour choisir le PDF Éducol'}</span></label><div class="erreur" data-erreur hidden></div><button class="btn blanc" type="submit">Charger le PDF</button></form>
+      <details><summary class="small" style="cursor:pointer;font-weight:600">Ou coller le texte du programme</summary>
+        <form class="pile" data-form="source-texte" data-c="${c.id}" style="gap:8px;margin-top:8px"><textarea class="entree" name="texte" rows="6" required placeholder="Collez ici le texte du programme officiel"></textarea><input class="entree" name="nom" placeholder="Nom (ex. Programme cycle 2, 2024)"><button class="btn blanc" type="submit">Enregistrer le texte</button></form></details></section></div>
+    <a class="btn gros" href="#/programme/${n}?e=2" style="align-self:flex-start">Étape suivante : préparer pour l'IA</a>`;
+  if (e === 2) return tete + `<section class="carte" style="max-width:820px"><h2>Le dossier à donner à une IA</h2>
+      <p class="muted">Une consigne par matière : le programme officiel${src ? ' (votre document)' : ''}, les règles pour écrire des chapitres et des exercices adaptés à l'app, le format exact et un exemple. Donnez une consigne à l'IA de votre choix, gardez sa réponse dans un fichier, puis importez-la à l'étape 3.</p>
+      <button class="btn gros" type="button" data-act="dossier" data-n="${n}">${ic('partager', 20, 2)} Télécharger le dossier (${st.mats.length} matières, .zip)</button>
+      <div class="pile" style="gap:8px">${st.mats.map((x) => `<div class="entre" style="border-top:1px solid #EEF1F8;padding-top:8px"><span class="ligne" style="gap:8px"><i class="point" style="background:${M(x.m).couleur}"></i><strong>${esc(M(x.m).nom)}</strong></span>
+        <span class="ligne" style="gap:6px"><button class="btn blanc petit" type="button" data-act="consigne-copier" data-n="${n}" data-m="${x.m}">Copier la consigne</button><button class="btn blanc petit" type="button" data-act="consigne-dl" data-n="${n}" data-m="${x.m}">Télécharger</button></span></div>`).join('')}</div></section>
+    <a class="btn gros" href="#/programme/${n}?e=3" style="align-self:flex-start">Étape suivante : importer le résultat</a>`;
+  // étape 3
+  if (imp && imp.niveau === n) {
+    const total = imp.blocs.reduce((t, b) => t + b.chapitres.filter((c) => !c.exclu).length, 0);
+    return tete + `<div class="pile" style="max-width:860px">
+      ${imp.erreurs.length ? `<section class="carte" style="border:1.5px solid #F59E0B"><h2>À corriger (${imp.erreurs.length})</h2><ul class="small">${imp.erreurs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="small muted">Ces parties ne seront pas importées. Le reste peut l'être.</p></section>` : ''}
+      ${imp.avert.length ? `<details class="carte"><summary class="small" style="cursor:pointer;font-weight:600">${imp.avert.length} remarque(s)</summary><ul class="small">${imp.avert.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+      ${imp.blocs.map((b) => { const avant = st.mats.find((x) => x.m === b.matiere);
+        return `<section class="carte"><div class="entre"><h2>${esc(b.nom)}${b.nouvelle ? ' <span class="puce info">nouvelle matière</span>' : ''}</h2><span class="small muted">${b.chapitres.length} chapitres · ${b.chapitres.reduce((t, x) => t + x.exercices.length, 0)} exercices${avant && avant.chap ? ` · remplace ${avant.chap} chapitres` : ''}</span></div>
+          ${b.chapitres.map((ch) => `<details class="chap-apercu"><summary><label class="ligne" style="gap:8px" onclick="event.stopPropagation()"><input type="checkbox" data-change="imp-garder" data-m="${b.matiere}" data-c="${ch.id}" ${ch.exclu ? '' : 'checked'}><span>${esc(ch.titre)}</span></label><span class="small muted">${esc(ch.theme)} · période ${ch.periode} · ${ch.exercices.length} exercices</span></summary>${ch.description ? `<p class="desc-chap">${esc(ch.description)}</p>` : ''}<ol class="small">${ch.exercices.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></details>`).join('')}</section>`; }).join('')}
+      <div class="ligne">${total ? `<button class="btn gros" type="button" data-act="publier" data-n="${n}">Publier pour les familles (${pl(total, 'chapitre')})</button>` : ''}<button class="btn blanc gros" type="button" data-act="imp-annuler">Recommencer</button></div>
+      <p class="small muted">Décochez un chapitre pour ne pas l'importer ; ouvrez-le pour relire sa description et ses exercices. Publier remplace, pour ${esc(nomNiveau(n))}, les chapitres des matières importées. La progression des familles est gardée pour les chapitres qui gardent le même identifiant, et leurs propres chapitres ne sont jamais touchés.</p></div>`;
+  }
+  return tete + `<form class="carte" data-form="import" data-n="${n}" style="max-width:820px"><h2>Importer le fichier de l'IA</h2>
+      <p class="muted">Déposez un ou plusieurs fichiers (un par matière, par exemple), ou collez la réponse de l'IA. La tour vérifie tout et vous montre le résultat avant de publier.</p>
+      <label class="depot"><input type="file" name="fichiers" accept=".json,.txt,application/json,text/plain" multiple data-change="nom-fichier"><span data-nom>Toucher ici pour choisir les fichiers</span></label>
+      <details><summary class="small" style="cursor:pointer;font-weight:600">Ou coller la réponse de l'IA</summary><textarea class="entree" name="texte" rows="8" placeholder='{ "format": "ecole-a-la-maison/programme", … }' style="margin-top:8px"></textarea></details>
+      <div class="erreur" data-erreur hidden></div><button class="btn gros" type="submit">Vérifier</button></form>`;
+}
+function telecharger(nom, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+function texteConsigne(n, m) {
+  const mm = D.matiere(m); const src = D.sourceCycle(cycleDe(n).id);
+  return consigne({ niveau: n, matiere: m, nomMatiere: mm.long || mm.nom, description: mm.description, existants: D.objectifsCatalogue().filter((o) => o.niveau === n && o.matiere === m), source: src && src.texte });
+}
+
 function pageReglages() {
   const r = D.reglages();
   const inter = (k, l, aide) => `<div class="entre"><span>${l}${aide ? `<br><span class="small muted">${aide}</span>` : ''}</span><button class="interrupteur" type="button" role="switch" aria-checked="${!!r[k]}" aria-label="${l}" data-act="inter" data-k="${k}"></button></div>`;
@@ -193,6 +258,10 @@ function pageReglages() {
           <div class="g2" style="gap:10px"><label class="champ"><span>Délai de grâce (jours)</span><input class="entree" type="number" min="0" max="60" name="grace" value="${r.grace}"></label>
           <label class="champ"><span>Enfants max par famille (0 = illimité)</span><input class="entree" type="number" min="0" max="20" name="enfantsMax" value="${r.enfantsMax}"></label></div>
         </section>
+        <section class="carte"><h2>Année scolaire</h2>
+          <div class="entre"><span>Année en cours</span><strong>${esc(D.anneeEnCours())}</strong></div>
+          <p class="small muted">Rien n'est jamais effacé. À la rentrée, passez à l'année suivante : chaque famille verra « Nouvelle année : passer en classe supérieure ? » pour chaque enfant, et l'année précédente reste dans son historique.</p>
+          <button class="btn blanc" type="button" data-act="annee-suivante">Passer à l'année ${esc(D.anneeSuivante(D.anneeEnCours()))}</button></section>
         <button class="btn gros" type="submit">Enregistrer les réglages</button>
         <button class="btn blanc" type="button" data-act="reset">Remettre la démo à zéro</button>
       </div>
@@ -210,6 +279,27 @@ const ACT = {
   revoquer(el) { if (confirm('Annuler cette clé ? Elle ne pourra plus être utilisée.')) { D.revoquer(el.dataset.c); rendre(); } },
   accorder(el) { D.accorder(el.dataset.id); toast('Récompense accordée : la clé est ajoutée à son compte'); rendre(); },
   refuser(el) { D.refuser(el.dataset.id); rendre(); },
+  dossier(el) {
+    const n = el.dataset.n; const mats = D.etatNiveau(n).mats.map((x) => x.m);
+    const fichiers = mats.map((m, i) => ({ nom: `${String(i + 1).padStart(2, '0')}-${n}-${m}-consigne.txt`, texte: texteConsigne(n, m) }));
+    telecharger(`programme-${n}-dossier-IA.zip`, zip([{ nom: '00-LISEZ-MOI.txt', texte: lisezMoi(n, fichiers.map((f) => f.nom)) }, ...fichiers]));
+    toast('Dossier téléchargé');
+  },
+  'consigne-dl'(el) { telecharger(`${el.dataset.n}-${el.dataset.m}-consigne.txt`, new Blob([texteConsigne(el.dataset.n, el.dataset.m)], { type: 'text/plain;charset=utf-8' })); },
+  'consigne-copier'(el) { copier(texteConsigne(el.dataset.n, el.dataset.m)); },
+  'source-retirer'(el) { if (confirm('Retirer ce document ?')) { D.majSourceCycle(el.dataset.c, null); rendre(); } },
+  publier(el) {
+    const n = el.dataset.n; if (!imp || imp.niveau !== n) return;
+    if (!confirm('Publier ce programme pour toutes les familles ? Les chapitres des matières importées seront remplacés pour ' + nomNiveau(n) + '.')) return;
+    const blocs = imp.blocs.map((b) => ({ ...b, chapitres: b.chapitres.filter((c) => !c.exclu) })).filter((b) => b.chapitres.length);
+    D.publierProgramme(n, blocs); imp = null; toast('Programme publié pour les familles'); aller('#/programme/' + n + '?e=1');
+  },
+  'imp-annuler'() { imp = null; rendre(); },
+  'annee-suivante'() {
+    const a = D.anneeSuivante(D.anneeEnCours());
+    if (!confirm(`Passer à l'année ${a} ? Rien n'est effacé : chaque famille pourra faire passer ses enfants en classe supérieure.`)) return;
+    D.majReglages({ annee: a }); toast('Année ' + a + ' ouverte'); rendre();
+  },
   inter(el) { const k = el.dataset.k; D.majReglages({ [k]: !D.reglages()[k] }); rendre(); }
 };
 const FORMS = {
@@ -227,6 +317,29 @@ const FORMS = {
       prefixe: String(fd.get('prefixe') || 'EAM').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'EAM', dureeDefaut: fd.get('dureeDefaut'), grace: n('grace'), enfantsMax: n('enfantsMax') });
     toast('Réglages enregistrés'); rendre();
   },
+  async 'source-pdf'(fd, form) {
+    const fi = fd.get('pdf'); if (!fi || !fi.size) throw new Error('Choisissez un PDF.');
+    const lignes = await lignesDuPdf(fi); const texte = lignes.join('\n').slice(0, 400000);
+    if (texte.trim().length < 200) throw new Error('Ce PDF ne contient presque pas de texte (c\'est peut-être une image scannée).');
+    D.majSourceCycle(form.dataset.c, { nom: fi.name, texte }); toast('Programme officiel chargé'); rendre();
+  },
+  'source-texte'(fd, form) {
+    const texte = String(fd.get('texte') || '').trim(); if (texte.length < 100) throw new Error('Le texte est trop court.');
+    D.majSourceCycle(form.dataset.c, { nom: String(fd.get('nom') || '').trim() || 'Texte collé', texte: texte.slice(0, 400000) }); toast('Texte enregistré'); rendre();
+  },
+  async import(fd, form) {
+    const n = form.dataset.n; const textes = [];
+    for (const fi of fd.getAll('fichiers')) if (fi && fi.size) textes.push(await fi.text());
+    const colle = String(fd.get('texte') || '').trim(); if (colle) textes.push(colle);
+    if (!textes.length) throw new Error('Choisissez un fichier ou collez la réponse de l\'IA.');
+    const res = { niveau: n, blocs: [], erreurs: [], avert: [] };
+    for (const t of textes) {
+      const r = lireProgramme(t, n, D.matieresCatalogue()); res.erreurs.push(...r.erreurs); res.avert.push(...r.avert);
+      for (const b of r.blocs) { const deja = res.blocs.find((x) => x.matiere === b.matiere); if (deja) deja.chapitres.push(...b.chapitres.filter((c) => !deja.chapitres.some((d) => d.id === c.id))); else res.blocs.push(b); }
+    }
+    if (!res.blocs.length && res.erreurs.length) throw new Error(res.erreurs[0]);
+    imp = res; rendre();
+  },
   parrain(fd, form) { D.majFamille(form.dataset.id, { parrain: fd.get('parrain') }); toast('Parrain enregistré'); rendre(); }
 };
 document.addEventListener('click', (ev) => { const el = ev.target.closest('[data-act]'); if (el && ACT[el.dataset.act]) ACT[el.dataset.act](el, ev); });
@@ -237,6 +350,8 @@ document.addEventListener('submit', (ev) => {
   try { const r = FORMS[form.dataset.form](new FormData(form), form); if (r && r.catch) r.catch(montrer); } catch (err) { montrer(err); }
 });
 document.addEventListener('change', (ev) => {
+  if (ev.target.dataset.change === 'imp-garder' && imp) { const b = imp.blocs.find((x) => x.matiere === ev.target.dataset.m); const c = b && b.chapitres.find((x) => x.id === ev.target.dataset.c); if (c) { c.exclu = !ev.target.checked; rendre(); } }
+  if (ev.target.dataset.change === 'nom-fichier') { const fs = [...ev.target.files].map((f) => f.name); const sp = ev.target.parentNode.querySelector('[data-nom]'); if (sp && fs.length) sp.textContent = fs.join(', '); }
 });
 window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/cles')) derniersCodes = []; rendre(); });
 window.addEventListener('storage', () => { D.recharger(); rendre(); });
